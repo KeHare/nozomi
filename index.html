@@ -1,0 +1,1305 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>望（のぞみ）｜進路の地図 × 適性</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+
+  :root{
+    --brand:#1f6feb; --c-ex:#d86a78; --c-ag:#f0aa63; --c-co:#8cc36f; --c-st:#6ea3ff; --c-op:#7e6bff;
+  }
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; margin:20px; line-height:1.6; background:#fafafa}
+  h1{font-size:1.35rem; margin:0 0 10px}
+  h2{font-size:1.1rem; margin:0 0 10px}
+  .card{border:1px solid #eee; border-radius:12px; padding:14px; margin:12px 0; box-shadow:0 1px 3px rgba(0,0,0,.04); background:#fff}
+  .muted{color:#666; font-size:.9rem}
+  .small{font-size:.85rem}
+  .hr{border:none; border-top:1px solid #eee; margin:14px 0}
+  /* 質問 */
+  .q{display:grid; grid-template-columns:1fr; gap:10px; margin:16px 0}
+  .q>label{font-weight:700}
+  .hint{font-size:.8rem; color:#666}
+  @media (min-width:980px){ .q{grid-template-columns:1fr 520px; align-items:center} }
+  /* 1～7 セグメント */
+  .radio7{display:grid; grid-template-columns:repeat(7,1fr); gap:6px}
+  .radio7 input{position:absolute; opacity:0; pointer-events:none}
+  .radio7 label{
+    display:flex; align-items:center; justify-content:center;
+    min-height:44px; border:1px solid #cfd3d8; border-radius:10px;
+    background:#fff; font-size:15px; user-select:none;
+  }
+  .radio7 input:checked + label{background:var(--brand); color:#fff; border-color:var(--brand)}
+  .btns{display:flex; gap:8px; flex-wrap:wrap}
+  button{background:var(--brand); color:#fff; border:0; padding:10px 14px; border-radius:10px; cursor:pointer}
+  button.secondary{background:#e5e7eb; color:#111}
+  button.ghost{background:#fff; color:#111; border:1px solid #e5e7eb}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  .grid{display:grid; grid-template-columns:1fr; gap:16px}
+  @media (min-width:980px){ .grid{grid-template-columns:1fr 1fr} }
+  .report{display:flex; flex-direction:column; gap:12px}
+  .block{border:1px solid #ddd; border-radius:10px; overflow:hidden}
+  .head{color:#fff; padding:8px 12px; font-weight:700; display:flex; justify-content:space-between; align-items:center}
+  .body{padding:12px; background:#fbfbfd}
+  .tag{font-size:.8rem; background:rgba(255,255,255,.25); padding:.1rem .5rem; border-radius:999px}
+  .tag2{font-size:.8rem; background:#f3f4f6; padding:.1rem .55rem; border-radius:999px; color:#111}
+  .h-ex{background:var(--c-ex)} .h-ag{background:var(--c-ag)}
+  .h-co{background:var(--c-co)} .h-st{background:var(--c-st)} .h-op{background:var(--c-op)}
+  .error{color:#b91c1c; background:#fee2e2; border:1px solid #fecaca; padding:8px 10px; border-radius:8px; display:none}
+  .stage{display:none}
+  .stage.show{display:block}
+  .stageHead{
+    display:flex; gap:10px; align-items:center; justify-content:space-between;
+    padding:10px 12px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; margin-top:12px;
+  }
+  .badge{font-size:.78rem; padding:.12rem .6rem; border-radius:999px; background:#eef2ff; color:#1e3a8a; border:1px solid #e0e7ff}
+  .kpi{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+  .kpi .tag2{background:#f8fafc; border:1px solid #e5e7eb}
+  .copyOK{color:#065f46; background:#d1fae5; border:1px solid #a7f3d0; padding:8px 10px; border-radius:8px; display:none}
+  footer details summary{cursor:pointer; font-weight:700}
+
+  /* 画像保存ボタン（目立たせる） */
+  button.save{background:#16a34a}
+  /* 画面外に置くキャプチャ用領域（描画はされるが見えない） */
+  #captureRoot{
+    position:fixed; left:-99999px; top:0; width:720px; background:#fff;
+    padding:28px; box-sizing:border-box; color:#111;
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; line-height:1.6;
+  }
+  /* 保存オーバーレイ（長押し保存フォールバック） */
+  #saveOverlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.78); z-index:9999;
+    display:none; align-items:center; justify-content:center; padding:16px;
+  }
+  #saveOverlay.show{display:flex}
+  #saveOverlay .sheet{
+    background:#fff; border-radius:14px; max-width:92vw; max-height:90vh;
+    overflow:auto; padding:14px; text-align:center;
+  }
+  #saveOverlay img{max-width:100%; height:auto; border:1px solid #eee; border-radius:8px}
+  #saveOverlay .tip{font-size:.92rem; color:#374151; margin:10px 4px}
+  #saveOverlay .ov-btns{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:6px}
+
+
+  :root{ --accent:#0fa97c; --accent-d:#0c8763; --accent-rgb:15,169,124; --line2:#dde5e2; --card2:#f6f8f7; --dim2:#5d6e69; }
+  .pane{display:none;} .pane.on{display:block;}
+  .stepnav{display:flex;gap:6px;align-items:center;margin:0 0 14px;flex-wrap:wrap;}
+  .stepnav .st{font-size:.82rem;font-weight:800;color:#9aa3a0;padding:.2rem .6rem;border-radius:999px;background:#f1f4f3;border:1px solid #e3e8e6;}
+  .stepnav .st.cur{color:#fff;background:var(--accent);border-color:var(--accent);}
+  .stepnav .sep{color:#c3ccc8;font-weight:900;}
+  #mapRoot .branchbar{display:flex;gap:7px;overflow-x:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch;}
+  #mapRoot .bchip{flex:0 0 auto;border:1.5px solid var(--line2);border-radius:18px;padding:7px 13px;font-size:12.5px;color:#4a5a55;background:#fff;font-weight:500;white-space:nowrap;cursor:pointer;}
+  #mapRoot .bchip.on{color:#fff;background:var(--accent);border-color:var(--accent);font-weight:700;}
+  #mapRoot .search{width:100%;background:#fff;border:1.5px solid var(--line2);border-radius:12px;color:#16241f;padding:13px;font-size:16px;font-family:inherit;outline:none;margin-bottom:8px;}
+  #mapRoot .search:focus{border-color:var(--accent);}
+  #mapRoot .sci-select{cursor:pointer;appearance:none;-webkit-appearance:none;background:#fff;font-weight:700;}
+  #mapRoot .jumplist .jr{padding:11px 13px;border:1.5px solid var(--line2);border-radius:11px;background:#fff;margin-bottom:7px;font-size:14.5px;font-weight:700;width:100%;text-align:left;display:block;cursor:pointer;}
+  #mapRoot .jumplist .jr .m{font-size:12px;color:var(--dim2);font-weight:400;margin-left:8px;}
+  #mapRoot .crumb{font-size:12px;color:var(--dim2);margin:4px 2px 2px;}
+  #mapRoot .crumb b{color:var(--accent-d);}
+  #mapRoot #focus{position:relative;width:100%;max-width:440px;margin:6px auto 0;aspect-ratio:1;}
+  #mapRoot #focusSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  #mapRoot .node{position:absolute;transform:translate(-50%,-50%);border-radius:13px;padding:8px 11px;font-size:12.5px;font-weight:700;background:#fff;border:1.5px solid var(--line2);max-width:118px;text-align:center;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.06);cursor:pointer;}
+  #mapRoot .node .k{display:block;font-size:9.5px;font-weight:700;margin-bottom:1px;letter-spacing:.04em;}
+  #mapRoot .node.center{background:var(--accent);color:#fff;border-color:var(--accent-d);font-size:15px;font-weight:900;max-width:150px;padding:13px 15px;box-shadow:0 6px 18px rgba(15,169,124,.35);z-index:3;cursor:default;}
+  #mapRoot .node.up .k{color:#0c8763;} #mapRoot .node.sib .k{color:#b06a16;} #mapRoot .node.down .k{color:#1f7a9c;} #mapRoot .node.rel .k{color:#8a5cc4;}
+  #mapRoot .node:not(.center):active{transform:translate(-50%,-50%) scale(.96);}
+  #mapRoot .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dim2);margin:8px 2px 6px;}
+  #mapRoot .legend i{font-style:normal;font-weight:700;}
+  #mapRoot .info{margin:8px 0 14px;background:var(--card2);border:1.5px solid var(--line2);border-radius:14px;padding:15px;}
+  #mapRoot .info .nm{font-size:18px;font-weight:900;} #mapRoot .info .br{font-size:12px;color:var(--accent-d);font-weight:700;margin-top:2px;}
+  #mapRoot .info .ln{font-size:13.5px;line-height:1.7;margin-top:10px;} #mapRoot .info .ln b{color:var(--accent-d);}
+  #mapRoot .info .none{font-size:13px;color:var(--dim2);margin-top:8px;}
+  .navbtns{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;}
+  .navbtns .gobtn{flex:1;min-width:180px;border:none;border-radius:14px;padding:16px;font-size:16px;font-weight:900;font-family:inherit;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(15,169,124,.3);cursor:pointer;}
+  .navbtns .gobtn:disabled{opacity:.35;box-shadow:none;cursor:not-allowed;}
+  .navbtns .backbtn{flex:0 0 auto;background:#fff;color:#4a5a55;border:1.5px solid var(--line2);border-radius:14px;padding:16px 18px;font-weight:800;font-family:inherit;cursor:pointer;}
+  .navbtns .cnt{font-size:13px;color:var(--dim2);font-weight:600;}
+  #resultRoot .nz-head{text-align:center;margin:6px 0 16px;}
+  #resultRoot .nz-kicker{font-size:12px;letter-spacing:.12em;color:var(--accent-d);font-weight:800;}
+  #resultRoot .nz-title{font-size:26px;font-weight:900;line-height:1.35;margin-top:4px;}
+  #resultRoot .nz-cc{display:inline-block;margin-top:10px;background:rgba(var(--accent-rgb),.1);border:1.5px solid rgba(var(--accent-rgb),.4);color:var(--accent-d);font-weight:800;border-radius:999px;padding:7px 16px;font-size:14px;}
+  #resultRoot .nz-jibun{font-size:16px;line-height:2;color:#26352f;background:#fff;border:2px solid rgba(var(--accent-rgb),.4);border-radius:16px;padding:20px;box-shadow:0 4px 16px rgba(15,169,124,.07);}
+  #resultRoot .nz-monosashi{font-size:15.5px;line-height:1.95;color:var(--accent-d);font-weight:700;background:rgba(var(--accent-rgb),.07);border-radius:14px;padding:16px 18px;margin-top:14px;}
+  #resultRoot .nz-sec{font-size:14px;font-weight:900;color:#26352f;margin:22px 2px 10px;}
+  #resultRoot .nz-nb{border:1.5px solid var(--line2);border-radius:13px;background:#fff;padding:13px 15px;margin-bottom:9px;font-size:14px;line-height:1.7;}
+  #resultRoot .nz-nb b{color:var(--accent-d);}
+  #resultRoot .nz-q{font-size:15px;font-weight:800;color:#26352f;margin:16px 0 7px;}
+  #resultRoot .nz-q.big{color:var(--accent-d);font-size:16px;margin-top:22px;}
+  #resultRoot textarea{width:100%;min-height:54px;border:1.5px solid var(--line2);border-radius:10px;padding:11px;font-family:inherit;font-size:15px;line-height:1.5;resize:vertical;outline:none;background:#fff;}
+  #resultRoot textarea:focus{border-color:var(--accent);}
+  #resultRoot textarea.big{min-height:74px;border-color:rgba(var(--accent-rgb),.5);border-width:2px;}
+  #resultRoot .nz-save{width:100%;border:none;border-radius:14px;padding:16px;font-size:16px;font-weight:900;font-family:inherit;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgba(15,169,124,.3);cursor:pointer;margin-top:18px;}
+  #resultRoot .nz-note{font-size:12px;color:var(--dim2);text-align:center;margin-top:8px;}
+
+</style>
+</head>
+<body>
+
+<div class="stepnav">
+  <span class="st" id="nav-test">① 適性をしる</span><span class="sep">›</span>
+  <span class="st" id="nav-map">② 分野をえらぶ</span><span class="sep">›</span>
+  <span class="st" id="nav-result">③ 望をみる</span>
+</div>
+
+<!-- ===== ① 適性検査 ===== -->
+<div class="pane on" id="stageTest">
+  <h1>① まず、自分の"あなたらしさ"をしる</h1>
+  <p class="muted">10問に直感で回答。1=全く当てはまらない／7=とても当てはまる。<b>① 因子 → ② 関係性 → ③ キャッチコピー</b>の順に表示します。出てきた「キャッチコピー」が、次の地図であなたの選んだ分野に重なります。</p>
+
+  <div id="error" class="error">未回答の項目があります（すべて選択してください）。</div>
+  <div id="copyok" class="copyOK">コピーしました！</div>
+
+  <div id="form" class="card">
+    <!-- Q1 -->
+    <div class="q" data-id="1">
+      <label>1. 初めて会った人と、コミュニケーションを取ることに抵抗がない。</label>
+      <div>
+        <div class="radio7">
+          <input type="radio" name="q1" id="q1_1" value="1"><label for="q1_1">1</label>
+          <input type="radio" name="q1" id="q1_2" value="2"><label for="q1_2">2</label>
+          <input type="radio" name="q1" id="q1_3" value="3"><label for="q1_3">3</label>
+          <input type="radio" name="q1" id="q1_4" value="4"><label for="q1_4">4</label>
+          <input type="radio" name="q1" id="q1_5" value="5"><label for="q1_5">5</label>
+          <input type="radio" name="q1" id="q1_6" value="6"><label for="q1_6">6</label>
+          <input type="radio" name="q1" id="q1_7" value="7"><label for="q1_7">7</label>
+        </div>
+        <div class="hint">1=全く当てはまらない／7=とても当てはまる</div>
+      </div>
+    </div>
+    <!-- Q2 -->
+    <div class="q" data-id="2">
+      <label>2. 他人より自分の意見が正しいと思う。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q2" id="q2_1" value="1"><label for="q2_1">1</label>
+        <input type="radio" name="q2" id="q2_2" value="2"><label for="q2_2">2</label>
+        <input type="radio" name="q2" id="q2_3" value="3"><label for="q2_3">3</label>
+        <input type="radio" name="q2" id="q2_4" value="4"><label for="q2_4">4</label>
+        <input type="radio" name="q2" id="q2_5" value="5"><label for="q2_5">5</label>
+        <input type="radio" name="q2" id="q2_6" value="6"><label for="q2_6">6</label>
+        <input type="radio" name="q2" id="q2_7" value="7"><label for="q2_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはる</div></div>
+    </div>
+    <!-- Q3 -->
+    <div class="q" data-id="3">
+      <label>3. しっかりしていて、自分に厳しいと思う。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q3" id="q3_1" value="1"><label for="q3_1">1</label>
+        <input type="radio" name="q3" id="q3_2" value="2"><label for="q3_2">2</label>
+        <input type="radio" name="q3" id="q3_3" value="3"><label for="q3_3">3</label>
+        <input type="radio" name="q3" id="q3_4" value="4"><label for="q3_4">4</label>
+        <input type="radio" name="q3" id="q3_5" value="5"><label for="q3_5">5</label>
+        <input type="radio" name="q3" id="q3_6" value="6"><label for="q3_6">6</label>
+        <input type="radio" name="q3" id="q3_7" value="7"><label for="q3_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q4 -->
+    <div class="q" data-id="4">
+      <label>4. 心配性で、慌てやすいと思う。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q4" id="q4_1" value="1"><label for="q4_1">1</label>
+        <input type="radio" name="q4" id="q4_2" value="2"><label for="q4_2">2</label>
+        <input type="radio" name="q4" id="q4_3" value="3"><label for="q4_3">3</label>
+        <input type="radio" name="q4" id="q4_4" value="4"><label for="q4_4">4</label>
+        <input type="radio" name="q4" id="q4_5" value="5"><label for="q4_5">5</label>
+        <input type="radio" name="q4" id="q4_6" value="6"><label for="q4_6">6</label>
+        <input type="radio" name="q4" id="q4_7" value="7"><label for="q4_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q5 -->
+    <div class="q" data-id="5">
+      <label>5. 新しいものやアイディアを生み出す事が好きだ。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q5" id="q5_1" value="1"><label for="q5_1">1</label>
+        <input type="radio" name="q5" id="q5_2" value="2"><label for="q5_2">2</label>
+        <input type="radio" name="q5" id="q5_3" value="3"><label for="q5_3">3</label>
+        <input type="radio" name="q5" id="q5_4" value="4"><label for="q5_4">4</label>
+        <input type="radio" name="q5" id="q5_5" value="5"><label for="q5_5">5</label>
+        <input type="radio" name="q5" id="q5_6" value="6"><label for="q5_6">6</label>
+        <input type="radio" name="q5" id="q5_7" value="7"><label for="q5_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q6 -->
+    <div class="q" data-id="6">
+      <label>6. 自分はおとなしい性格だと思う。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q6" id="q6_1" value="1"><label for="q6_1">1</label>
+        <input type="radio" name="q6" id="q6_2" value="2"><label for="q6_2">2</label>
+        <input type="radio" name="q6" id="q6_3" value="3"><label for="q6_3">3</label>
+        <input type="radio" name="q6" id="q6_4" value="4"><label for="q6_4">4</label>
+        <input type="radio" name="q6" id="q6_5" value="5"><label for="q6_5">5</label>
+        <input type="radio" name="q6" id="q6_6" value="6"><label for="q6_6">6</label>
+        <input type="radio" name="q6" id="q6_7" value="7"><label for="q6_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q7 -->
+    <div class="q" data-id="7">
+      <label>7. 困っている人を見て放っておけない。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q7" id="q7_1" value="1"><label for="q7_1">1</label>
+        <input type="radio" name="q7" id="q7_2" value="2"><label for="q7_2">2</label>
+        <input type="radio" name="q7" id="q7_3" value="3"><label for="q7_3">3</label>
+        <input type="radio" name="q7" id="q7_4" value="4"><label for="q7_4">4</label>
+        <input type="radio" name="q7" id="q7_5" value="5"><label for="q7_5">5</label>
+        <input type="radio" name="q7" id="q7_6" value="6"><label for="q7_6">6</label>
+        <input type="radio" name="q7" id="q7_7" value="7"><label for="q7_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q8 -->
+    <div class="q" data-id="8">
+      <label>8. どちらかというと飽きっぽく、中途半端にやめることが多い。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q8" id="q8_1" value="1"><label for="q8_1">1</label>
+        <input type="radio" name="q8" id="q8_2" value="2"><label for="q8_2">2</label>
+        <input type="radio" name="q8" id="q8_3" value="3"><label for="q8_3">3</label>
+        <input type="radio" name="q8" id="q8_4" value="4"><label for="q8_4">4</label>
+        <input type="radio" name="q8" id="q8_5" value="5"><label for="q8_5">5</label>
+        <input type="radio" name="q8" id="q8_6" value="6"><label for="q8_6">6</label>
+        <input type="radio" name="q8" id="q8_7" value="7"><label for="q8_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q9 -->
+    <div class="q" data-id="9">
+      <label>9. 冷静で気分が安定していると思う。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q9" id="q9_1" value="1"><label for="q9_1">1</label>
+        <input type="radio" name="q9" id="q9_2" value="2"><label for="q9_2">2</label>
+        <input type="radio" name="q9" id="q9_3" value="3"><label for="q9_3">3</label>
+        <input type="radio" name="q9" id="q9_4" value="4"><label for="q9_4">4</label>
+        <input type="radio" name="q9" id="q9_5" value="5"><label for="q9_5">5</label>
+        <input type="radio" name="q9" id="q9_6" value="6"><label for="q9_6">6</label>
+        <input type="radio" name="q9" id="q9_7" value="7"><label for="q9_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+    <!-- Q10 -->
+    <div class="q" data-id="10">
+      <label>10. ルールや決まり事を守って進めることが好きだと思う。</label>
+      <div><div class="radio7">
+        <input type="radio" name="q10" id="q10_1" value="1"><label for="q10_1">1</label>
+        <input type="radio" name="q10" id="q10_2" value="2"><label for="q10_2">2</label>
+        <input type="radio" name="q10" id="q10_3" value="3"><label for="q10_3">3</label>
+        <input type="radio" name="q10" id="q10_4" value="4"><label for="q10_4">4</label>
+        <input type="radio" name="q10" id="q10_5" value="5"><label for="q10_5">5</label>
+        <input type="radio" name="q10" id="q10_6" value="6"><label for="q10_6">6</label>
+        <input type="radio" name="q10" id="q10_7" value="7"><label for="q10_7">7</label>
+      </div><div class="hint">1=全く当てはまらない／7=とても当てはまる</div></div>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button id="run">① 因子（L/M/H）を表示</button>
+    <button id="reset" class="secondary">リセット</button>
+    <button id="download" class="secondary" disabled>チャートをPNGで保存</button>
+    <button id="copy" class="secondary" disabled>①の解説テキストをコピー</button>
+  </div>
+
+  
+  <!-- ① 因子 -->
+  <div id="stage1" class="stage">
+    <div class="stageHead">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="badge">STEP 1</span>
+        <div><b>因子（L/M/H）を確認</b></div>
+      </div>
+      <div class="muted small">まずはここだけでOK</div>
+    </div>
+
+    <div class="grid" style="margin-top:12px;">
+      <div class="card"><canvas id="radar" width="400" height="400" aria-label="レーダーチャート"></canvas></div>
+      <div class="card">
+        <h2 style="margin-top:0;">因子別レポート（0～7 → L/M/H）</h2>
+        <div id="summary" class="muted small"></div>
+        <div class="kpi" id="kpi"></div>
+        <div class="hr"></div>
+        <div id="report" class="report"></div>
+        <p class="muted">スコア帯：0–1.4=低め／1.5–2.9=やや低め／3.0–4.4=中程度／4.5–5.9=やや高め／6.0–7.0=高め</p>
+
+        <div class="btns" style="margin-top:10px;">
+          <button id="toStage2" class="ghost" disabled>② 因子の関係性（マトリックス）へ</button>
+          <button id="toStage3" class="ghost" disabled>③ キャッチコピーへ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 関係性（マトリックス） -->
+  <div id="stage2" class="stage">
+    <div class="stageHead">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="badge">STEP 2</span>
+        <div><b>因子どうしの関係（マトリックス）</b></div>
+      </div>
+      <div class="muted small">M（中程度）が含まれるときは「2候補」表示</div>
+    </div>
+
+    <div class="card">
+      <div class="muted small" style="margin-bottom:8px;">
+        中程度(M)の因子は「高い側／低い側の両方の特色をバランスよく持つ（使い分けできる）」として、<b>相手因子を固定したまま、M側だけをH/Lに振った2候補</b>を表示します。
+      </div>
+      <div id="matrix" class="report"></div>
+
+      <div class="btns" style="margin-top:10px;">
+        <button id="toStage3From2" class="ghost" disabled>③ キャッチコピーへ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ キャッチコピー -->
+  <div id="stage3" class="stage">
+    <div class="stageHead">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="badge">STEP 3</span>
+        <div><b>あなたのキャッチコピー</b></div>
+      </div>
+      <div class="muted small">上位2因子の組み合わせから生成</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">キャッチコピー（候補）</h2>
+      <div id="catchcopyBox"></div>
+
+      <div class="btns" style="margin-top:10px;">
+        <button id="saveImage" class="save" disabled>📷 結果を画像でスマホに保存</button>
+        <button id="copyCatch" class="secondary" disabled>キャッチコピーをコピー</button>
+      </div>
+      <div class="muted small" style="margin-top:6px;">
+        レーダー・5因子・キャッチコピー・あなたの回答を1枚の画像にまとめて保存します（スクリーンショット不要）。
+      </div>
+
+      <div class="hr"></div>
+      <div class="muted small">
+        ※キャッチコピーは「固定ラベル」ではなく、あなたの特性を言葉にして<b>活かし方を考えるための材料</b>です。中程度(M)が含まれる場合、二刀流として複数候補を出します。
+      </div>
+    </div>
+  </div>
+
+  <!-- 公開向けフッター -->
+  <footer class="card" style="margin-top:18px;">
+    <details>
+      <summary>ご利用にあたって（免責・プライバシー・ライセンス）</summary>
+      <div class="muted" style="margin-top:10px;">
+        <p><b>免責事項</b>：本ツールは自己理解を深めるための簡易セルフチェックであり、医学的・臨床的な診断を目的としたものではありません。結果は参考情報としてご活用ください。</p>
+        <p><b>プライバシー</b>：回答内容は端末内で集計され、外部サーバーへ送信・保存されません。</p>
+        <p><b>ライセンス</b>：本ツールのソースコードは MIT License に基づき公開しています（GitHubリポジトリに LICENSE を配置してください）。</p>
+      </div>
+    </details>
+  </footer>
+
+<!-- 画像化するための隠しキャプチャ領域（保存時に中身を組み立てる） -->
+<div id="captureRoot" aria-hidden="true"></div>
+
+<!-- 保存オーバーレイ（共有シートが使えない端末向けの長押し保存） -->
+<div id="saveOverlay">
+  <div class="sheet">
+    <div class="tip"><b>画像を長押し</b>して「<b>“写真”に追加 / 画像を保存</b>」を選ぶと、スマホに保存できます。</div>
+    <img id="saveOverlayImg" alt="適性検査の結果画像">
+    <div class="ov-btns">
+      <a id="saveOverlayDownload" download="tekisei-result.png"><button class="save">ダウンロードして保存</button></a>
+      <button id="saveOverlayClose" class="secondary">閉じる</button>
+    </div>
+  </div>
+</div>
+
+
+
+  <div class="navbtns" style="margin-top:16px;">
+    <button class="gobtn" id="toMap">② 進路の地図へ進む →</button>
+  </div>
+</div>
+
+<!-- ===== ② 進路の地図 ===== -->
+<div class="pane" id="stageMap">
+  <div id="mapRoot">
+    <h1>② 気になる分野をえらぶ</h1>
+    <p class="muted">中心＝いまの興味／まわり＝似た系統の隣。タップで移れます。進学でも就職でも、気になる分野を中心に置いてください。</p>
+    <div class="branchbar" id="branchBar"></div>
+    <select class="search sci-select" id="sciSelect"><option value="">分野・仕事を一覧から選ぶ ▾</option></select>
+    <input class="search" id="jump" placeholder="分野・仕事を検索（例：看護 建築 保育 営業）" autocomplete="off">
+    <div class="jumplist" id="jumpList"></div>
+    <div class="crumb" id="crumb"></div>
+    <div id="focus"><svg id="focusSvg"></svg></div>
+    <div class="legend"><i style="color:#0c8763">上位＝まとめ</i><i style="color:#b06a16">となり＝似た系統</i><i style="color:#1f7a9c">下位＝細かく</i><i style="color:#8a5cc4">関連</i></div>
+    <div class="info" id="centerInfo"></div>
+  </div>
+  <div class="navbtns">
+    <button class="backbtn" id="backToTest">← 適性へ</button>
+    <button class="gobtn" id="toResult">この分野で、望をみる →</button>
+  </div>
+  <div class="navbtns"><span class="cnt" id="mapCount"></span></div>
+</div>
+
+<!-- ===== ③ あなた仕様の道 ===== -->
+<div class="pane" id="stageResult">
+  <div id="resultRoot"></div>
+  <div class="navbtns" style="margin-top:18px;">
+    <button class="backbtn" id="backToMap">← 分野をえらび直す</button>
+  </div>
+</div>
+
+<script>
+
+/* ============================
+   因子・質問定義（採点とレポート用）
+============================ */
+const FACTORS = [
+  { key:'extraversion',    label:'外向性',       head:'h-ex' },
+  { key:'agreeableness',   label:'協調性',       head:'h-ag' },
+  { key:'conscientiousness',label:'誠実性',      head:'h-co' },
+  { key:'stability',       label:'ストレス耐性', head:'h-st' },
+  { key:'openness',        label:'開放性',       head:'h-op' },
+];
+const QUESTIONS = [
+  { id:1,  factor:'extraversion',      reverse:false },
+  { id:2,  factor:'agreeableness',     reverse:true  },
+  { id:3,  factor:'conscientiousness', reverse:false },
+  { id:4,  factor:'stability',         reverse:true  },
+  { id:5,  factor:'openness',          reverse:false },
+  { id:6,  factor:'extraversion',      reverse:true  },
+  { id:7,  factor:'agreeableness',     reverse:false },
+  { id:8,  factor:'conscientiousness', reverse:true  },
+  { id:9,  factor:'stability',         reverse:false },
+  { id:10, factor:'openness',          reverse:true  }
+];
+
+/* ============================
+   採点（未回答チェック）
+============================ */
+function calcScores(){
+  const sums = Object.fromEntries(FACTORS.map(f => [f.key, 0]));
+  const counts = Object.fromEntries(FACTORS.map(f => [f.key, 0]));
+  let missing = false;
+
+  QUESTIONS.forEach(q=>{
+    const sel = document.querySelector(`input[name="q${q.id}"]:checked`);
+    if(!sel){ missing = true; return; }
+    const v = Number(sel.value);
+    const val = q.reverse ? (8 - v) : v;  // 反転（1↔7）
+    sums[q.factor] += val; counts[q.factor] += 1;
+  });
+  if(missing) return null;
+
+  const res = {};
+  for(const f of FACTORS){
+    const avg = sums[f.key] / counts[f.key];           // 1～7
+    const norm = Math.max(0, Math.min(7, (avg-1)*7/6));// 0～7
+    res[f.key] = Math.round(norm*10)/10;               // 小数1桁
+  }
+  return res;
+}
+
+/* ============================
+   帯判定／L-M-H変換
+============================ */
+function bandIndex(s){ return (s<1.5)?0:(s<3.0)?1:(s<4.5)?2:(s<6.0)?3:4 }
+const BAND_LABELS = ['低め','やや低め','中程度','やや高め','高め'];
+
+function toLMH(score){
+  const b = bandIndex(score);
+  if(b <= 1) return 'L';
+  if(b === 2) return 'M';
+  return 'H';
+}
+
+/* ============================
+   レポート文
+============================ */
+const REPORTS = {
+  extraversion:[
+    '外向性は低めです。少人数で落ち着いた関係を好み、観察と思考に強みがあります。集中を要する個人作業や専門性を深める仕事で力を発揮しやすいタイプです。営業や初対面が続く場面では、事前の台本づくりや合図決めなどの準備が効果的です。',
+    '外向性はやや低めです。初対面では慎重ですが、一度関係ができると誠実に向き合えます。聞き役・整理役としてチームに安心感を与えます。会議では“最初の一言”を決めておくと発言がスムーズです。',
+    '外向性は中程度です。状況に応じて社交的にも内省的にも振る舞えるバランスタイプ。チーム作業と個人作業の両方に適応できます。人前に立つ場面は、目的が明確だと力を出しやすいでしょう。',
+    '外向性はやや高めです。人と関わることからエネルギーを得やすく、関係構築が得意。営業・接客・採用・広報などで強みを発揮します。場を前向きに動かすリーダーシップも示しやすい反面、深い集中時間の確保を意識するとさらに安定します。',
+    '外向性は高めです。多様な人と素早く信頼関係を築けるタイプで、ネットワーク形成やファシリテーションに適性があります。フロントに立つ役割で周囲を巻き込み成果を出しやすいでしょう。一方で、過密な対人予定が続くと疲労に気づきにくいことがあるため、回復時間をスケジュールに組み込むと◎。'
+  ],
+  agreeableness:[
+    '協調性は低めです。率直で遠慮のない意思表示ができ、交渉や意思決定の場で推進力になります。競争的な環境や成果主義の組織に適合しやすいタイプです。対人関係では、相手の立場・感情を確認する一言を添えると摩擦を減らせます。',
+    '協調性はやや低めです。自立心が強く、安易な同調を避けます。ルールや合理性を重視するため、品質・法務・監査などで力を発揮しやすいでしょう。提案時は“利点と懸念の両面”を併記すると受け入れられやすくなります。',
+    '協調性は中程度です。主張と配慮のバランスが取れており、役割調整や合意形成を冷静に進められます。チームの潤滑油としても、意思決定の補助役としても機能します。',
+    '協調性はやや高めです。思いやりがあり、周囲を支援する姿勢が評価されます。チームワークや顧客対応、調整・伴走の役割に向きます。遠慮しすぎて負荷を抱えないよう、優先順位と“断り方”の習慣化が鍵です。',
+    '協調性は高めです。相手の立場に立って行動でき、信頼を集めやすいタイプです。人材育成・介助・カスタマーサクセスなどで大いに活躍できます。対立場面ではNOを明確に伝える練習をしておくと、過剰な譲歩を避けられます。'
+  ],
+  conscientiousness:[
+    '誠実性は低めです。直感と柔軟さが持ち味で、変化の速い環境やアイデア創出で力を出しやすいでしょう。締切やルーチンは外部ツールや相棒と分担し、短いスプリントで進めると成果が安定します。',
+    '誠実性はやや低めです。マイペースに動ける環境で能力を発揮します。タスクを小さく切り、完了のご褒美を設定すると継続しやすくなります。',
+    '誠実性は中程度です。必要なときに計画的に動け、締切も概ね守れます。状況適応力と秩序の両立ができるため、幅広い職種で活躍可能です。',
+    '誠実性はやや高めです。計画性と粘り強さがあり、品質・安全・会計など緻密さを要する仕事に向きます。完璧主義になりすぎないよう、80%で一度共有する習慣が生産性を高めます。',
+    '誠実性は高めです。自己規律が強く、約束を確実に守るタイプ。信頼が厚く、重要案件や管理系の役割を任されやすいでしょう。過剰な自己要求で燃え尽きないよう、休息と委任のルールを持つと長期的にパフォーマンスが安定します。'
+  ],
+  stability:[
+    'ストレス耐性は低めです。感情の波に影響を受けやすい一方、環境の変化やリスクの兆しに敏感です。セルフケアの仕組み（睡眠・運動・相談先）を先に用意すると力を発揮できます。刺激の強い場面では役割を限定する工夫が有効です。',
+    'ストレス耐性はやや低めです。繊細で共感性が高く、リスク予防や品質チェックに向きます。負荷が高い時期は早めのヘルプ宣言と、業務を小分けにする運用で安定します。',
+    'ストレス耐性は中程度です。揺れはありますが、現実的に対処し回復できます。相談とセルフマネジメントを併用することで持久力が増します。',
+    'ストレス耐性はやや高めです。プレッシャー下でも落ち着いて判断でき、危機対応や現場指揮に向きます。周囲の感情サインを見落とさないよう、定期的な声かけを意識すると良いでしょう。',
+    'ストレス耐性は高めです。長時間の緊張状況でも淡々とパフォーマンスを維持できます。高負荷領域で真価を発揮します。自覚しにくい疲労の蓄積に注意し、定期的なチェックインを。'
+  ],
+  openness:[
+    '開放性は低めです。既存のやり方を丁寧に守り、手順化・標準化で強みを発揮します。改善は小さく安全に検証する進め方が向いています。変化の頻度をコントロールできる環境で力が出ます。',
+    '開放性はやや低めです。新しい方法には慎重ですが、実証データがあれば受け入れられます。運用・品質管理・コスト最適化など安定重視の役割で評価されます。',
+    '開放性は中程度です。新旧のバランスが良く、必要なときに新規アイデアを取り入れられます。抽象と具体の橋渡し役として活躍できます。',
+    '開放性はやや高めです。好奇心と学習意欲が強く、発想の転換や企画立案で力を発揮します。多案件を抱えすぎないよう、検証の締切と絞り込み基準を設定すると成果に繋がります。',
+    '開放性は高めです。未知への探究心が強く、変化を機会に変えるタイプ。R&D、企画、新規事業、デザインなどで真価を発揮します。実装フェーズでは緻密さを補完する相棒と組むと加速度が上がります。'
+  ]
+};
+
+/* ============================
+   ① レポート生成
+============================ */
+function bandLabel(score){
+  const idx = bandIndex(score);
+  return BAND_LABELS[idx];
+}
+function buildBlocks(scores){
+  return FACTORS.map(f=>{
+    const s = scores[f.key], k = bandIndex(s);
+    const lmh = toLMH(s);
+    return `<div class="block">
+      <div class="head ${f.head}">
+        <div>${f.label}</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="tag">${BAND_LABELS[k]}</span>
+          <span class="tag">L/M/H: ${lmh}</span>
+          <span class="tag">スコア: ${s}</span>
+        </div>
+      </div>
+      <div class="body">${REPORTS[f.key][k]}</div>
+    </div>`;
+  }).join('');
+}
+function buildPlainText(scores){
+  return FACTORS.map(f=>{
+    const s=scores[f.key], k=bandIndex(s);
+    const lmh=toLMH(s);
+    return `【${f.label}】（${BAND_LABELS[k]}／L/M/H:${lmh}／${s}）
+${REPORTS[f.key][k]}`;
+  }).join('\n\n');
+}
+function buildSummary(scores){
+  const rows = FACTORS.map(f=>{
+    return `${f.label}: ${scores[f.key]}（${bandLabel(scores[f.key])} / ${toLMH(scores[f.key])}）`;
+  });
+  return rows.join(' ／ ');
+}
+function buildKPI(scores){
+  return FACTORS.map(f=>{
+    const s = scores[f.key];
+    return `<span class="tag2">${f.label}: <b>${toLMH(s)}</b> <span class="muted">(${s})</span></span>`;
+  }).join('');
+}
+
+/* ============================
+   チャート
+============================ */
+let chart;
+function drawRadar(result){
+  const labels = FACTORS.map(f=>f.label);
+  const data = FACTORS.map(f=>result[f.key]);
+  chart?.destroy();
+  chart = new Chart(document.getElementById('radar'), {
+    type:'radar',
+    data:{ labels, datasets:[{ label:'結果（0～7）', data, fill:true }]},
+    options:{
+      responsive:true,
+      scales:{ r:{ suggestedMin:0, suggestedMax:7, ticks:{stepSize:1} } },
+      elements:{line:{borderWidth:2}},
+      plugins:{legend:{display:false}}
+    }
+  });
+  document.getElementById('download').disabled = false;
+}
+
+/* ============================
+   ② マトリックス（10ペア×HH/HL/LH/LL）
+   Mが含まれる場合：相手固定で「2候補」表示
+============================ */
+const MATRIX_DICT = {
+  'extraversion__openness': {
+    title: '外向性 × 開放性',
+    HH: '発想を人に届けて巻き込めるタイプ。企画・新規・場づくりで推進力が出る。',
+    HL: '発信はできるが発想は慎重派。安全な枠の中で伝えるほど強い。',
+    LH: 'アイデアは豊富だが表に出しすぎない職人気質。静かに磨いて刺す。',
+    LL: '安定志向で内省型。環境を整えるほど力が出る“守りの最適化”が得意。'
+  },
+  'extraversion__agreeableness': {
+    title: '外向性 × 協調性',
+    HH: '人当たりが良く場を温める調整役。信頼を積みながら前に進める。',
+    HL: '発信は強いが譲らない軸も強い。交渉や意思決定で推進力が出る。',
+    LH: '静かに気配りするタイプ。聞き役・観察役として安心感を作る。',
+    LL: '群れずに動ける独立型。少数精鋭で成果を出しやすい。'
+  },
+  'extraversion__conscientiousness': {
+    title: '外向性 × 誠実性',
+    HH: '段取りしながら人を動かせる実行型リーダー。責任者適性が高い。',
+    HL: '勢いで前に出るが詰めが後回しになりやすい。締切の仕組み化で最強。',
+    LH: 'コツコツ型の信頼職人。少人数の現場で“確実さ”が光る。',
+    LL: '自由度が高いほど強い発想派。短いスプリントで成果が出る。'
+  },
+  'extraversion__stability': {
+    title: '外向性 × ストレス耐性',
+    HH: '修羅場でも場を回せる司令塔。危機対応・現場統率で強い。',
+    HL: '盛り上げられるが疲労に気づきにくい。回復時間を先に確保。',
+    LH: '落ち着いて支える裏方力。感情の安全基地として機能する。',
+    LL: '繊細さを持つ内省型。刺激が強い場は避け、環境設計で最大化。'
+  },
+  'agreeableness__conscientiousness': {
+    title: '協調性 × 誠実性',
+    HH: '優しさと丁寧さで信頼を積む伴走者。教育・CS・管理で強い。',
+    HL: '気配りはあるが柔軟で型に縛られない。調整役×クリエイティブが得意。',
+    LH: '合理×品質の番人。監査・法務・品質管理で強みが出る。',
+    LL: '自立型で自由度高め。ルールに縛られない環境で成果が出る。'
+  },
+  'agreeableness__stability': {
+    title: '協調性 × ストレス耐性',
+    HH: '安定感ある安心供給。相談役・現場の守りの要。',
+    HL: '人に優しいが抱え込みやすい。境界線（断り方）で伸びる。',
+    LH: '冷静に線引きできる調整者。揉め事の火消しや交渉で強い。',
+    LL: '緊張に敏感で慎重。刺激を減らし、得意領域に集中すると光る。'
+  },
+  'agreeableness__openness': {
+    title: '協調性 × 開放性',
+    HH: '共感×発想で人を巻き込む。企画・教育・場づくりに強い。',
+    HL: '人に合わせられる慎重派。新しいことも“小さく試す”が得意。',
+    LH: '独自性が強い発想家。譲らない軸で革新を起こす。',
+    LL: '保守×自立。静かに守りを固めて成果を積むタイプ。'
+  },
+  'conscientiousness__stability': {
+    title: '誠実性 × ストレス耐性',
+    HH: '安定した遂行力。長期案件・責任領域で信頼を集める。',
+    HL: '几帳面だが不安が出やすい。準備とチェックリストで無双する。',
+    LH: '落ち着いているが自由度高め。型を作るとさらに強い。',
+    LL: '波が出やすいが瞬発力あり。短期集中＋休息で回すと良い。'
+  },
+  'conscientiousness__openness': {
+    title: '誠実性 × 開放性',
+    HH: '発想を実装に落とせる希少型。企画→運用まで通せる。',
+    HL: '丁寧だが保守的。改善を積み上げて最適化するのが得意。',
+    LH: '発想は自由だが詰めが甘くなりやすい。相棒がいると爆伸び。',
+    LL: '自由×柔軟。型に縛られず動けるが、仕組み化で安定する。'
+  },
+  'stability__openness': {
+    title: 'ストレス耐性 × 開放性',
+    HH: '変化を楽しみ、冷静に突破する。挑戦環境で強い。',
+    HL: '安定して慎重。堅実に改善し続ける“強い運用”が得意。',
+    LH: '刺激に敏感だが探究心が強い。環境を整えると発想が花開く。',
+    LL: '変化が苦手で繊細。安心できる場所で確実に積み上げる。'
+  },
+};
+
+const PAIRS = [
+  ['extraversion','agreeableness'],
+  ['extraversion','conscientiousness'],
+  ['extraversion','stability'],
+  ['extraversion','openness'],
+  ['agreeableness','conscientiousness'],
+  ['agreeableness','stability'],
+  ['agreeableness','openness'],
+  ['conscientiousness','stability'],
+  ['conscientiousness','openness'],
+  ['stability','openness'],
+];
+
+function quadKey(aHL, bHL){ return `${aHL}${bHL}`; }
+
+function getTwoCandidates(stateA, stateB){
+  if(stateA === 'M' && stateB !== 'M'){
+    const b = stateB; // L or H
+    return [quadKey('H', b), quadKey('L', b)];
+  }
+  if(stateB === 'M' && stateA !== 'M'){
+    const a = stateA; // L or H
+    return [quadKey(a, 'H'), quadKey(a, 'L')];
+  }
+  if(stateA === 'M' && stateB === 'M'){
+    return ['HH','LL']; // 代表2候補
+  }
+  return [quadKey(stateA, stateB)];
+}
+
+function buildMatrix(scores){
+  const states = {};
+  FACTORS.forEach(f => states[f.key] = toLMH(scores[f.key]));
+
+  const html = PAIRS.map(([a,b])=>{
+    const dictKey = `${a}__${b}`;
+    const dict = MATRIX_DICT[dictKey];
+    if(!dict) return '';
+
+    const candKeys = getTwoCandidates(states[a], states[b]);
+    const note = (states[a]==='M' || states[b]==='M')
+      ? `中程度(M)が含まれるため、候補を2つ表示します（相手因子固定／M側のみH/Lに振る）。`
+      : `組み合わせは1つに確定します。`;
+
+    const candHtml = candKeys.map((k, idx)=>{
+      const text = dict[k] || '（未設定）';
+      const head = (candKeys.length===1) ? `結果：${k}` : `候補${idx+1}：${k}`;
+      return `<div style="padding:10px 12px; border:1px solid #eee; border-radius:10px; background:#fff; margin-top:8px;">
+        <div style="font-weight:700; margin-bottom:4px;">${head}</div>
+        <div>${text}</div>
+      </div>`;
+    }).join('');
+
+    return `<div class="block">
+      <div class="head" style="background:#111;">
+        <div>${dict.title}</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="tag">${states[a]}×${states[b]}</span>
+        </div>
+      </div>
+      <div class="body">
+        <div class="muted small">${note}</div>
+        ${candHtml}
+      </div>
+    </div>`;
+  }).join('');
+
+  return html;
+}
+
+/* ============================
+   ③ キャッチコピー（全パターン）
+   - 上位2因子のペアを使う
+   - Mが含まれる場合は2候補
+============================ */
+const CATCHCOPY_DICT = {
+  // 10ペア×4象限（HH/HL/LH/LL）
+  'extraversion__agreeableness':{
+    HH:'人をつなぎ、場を前に進める人',
+    HL:'言葉で押し切る、決断の推進者',
+    LH:'静かに支える、安心の伴走者',
+    LL:'群れずに進む、独立の実行者',
+  },
+  'extraversion__conscientiousness':{
+    HH:'段取りで勝つ、巻き込み実行者',
+    HL:'勢いで切り開く、突破の先導者',
+    LH:'確実に積む、信頼の職人',
+    LL:'自由に試す、軽やかな挑戦者',
+  },
+  'extraversion__stability':{
+    HH:'修羅場を整える、現場の司令塔',
+    HL:'熱量で動かす、ムードメーカー',
+    LH:'落ち着きを配る、静かな支柱',
+    LL:'繊細に守る、環境の設計者',
+  },
+  'extraversion__openness':{
+    HH:'発想を実現へ運ぶ、アイデア発信者',
+    HL:'現実に寄せて伝える、堅実な発信者',
+    LH:'静かに磨く、企画の職人',
+    LL:'整えて育てる、安定の最適化者',
+  },
+  'agreeableness__conscientiousness':{
+    HH:'信頼を積む、丁寧な伴走者',
+    HL:'優しさで回す、柔軟な調整役',
+    LH:'品質で守る、合理の番人',
+    LL:'自立で動く、自由な実務家',
+  },
+  'agreeableness__stability':{
+    HH:'安心感をつくる、頼れる支え手',
+    HL:'抱え込みやすい、共感の守り手',
+    LH:'冷静に整える、対立の火消し役',
+    LL:'慎重に見抜く、リスクの予防者',
+  },
+  'agreeableness__openness':{
+    HH:'共感で広げる、アイデアの伴走者',
+    HL:'慎重に試す、小さな改善者',
+    LH:'譲らず生む、独自の革新者',
+    LL:'守って積む、静かな保守者',
+  },
+  'conscientiousness__stability':{
+    HH:'安定してやり切る、信頼の遂行者',
+    HL:'備えで勝つ、緻密な守備者',
+    LH:'落ち着いて回す、柔軟な実務家',
+    LL:'波を味方にする、短期集中者',
+  },
+  'conscientiousness__openness':{
+    HH:'構想を実装する人',
+    HL:'改善で磨く、堅実な最適化者',
+    LH:'発想を放つ、相棒待ちの創り手',
+    LL:'型に縛られない、自由な実験者',
+  },
+  'stability__openness':{
+    HH:'変化を楽しむ、冷静な挑戦者',
+    HL:'堅実に伸ばす、強い運用者',
+    LH:'繊細にひらく、探究の創り手',
+    LL:'安心で積む、静かな積み上げ者',
+  },
+};
+
+function rankTop2(scores){
+  const arr = FACTORS.map(f=>({key:f.key, label:f.label, score:scores[f.key]}));
+  arr.sort((a,b)=>b.score-a.score);
+  return {top1:arr[0], top2:arr[1], sorted:arr};
+}
+
+function getCatchcopy(scores){
+  const {top1, top2} = rankTop2(scores);
+  const a = top1.key, b = top2.key;
+
+  // dictキーは a__b の並びの可能性／逆順の可能性があるので調整
+  let dictKey = `${a}__${b}`;
+  let swapped = false;
+  if(!CATCHCOPY_DICT[dictKey]){
+    dictKey = `${b}__${a}`;
+    swapped = true;
+  }
+  const dict = CATCHCOPY_DICT[dictKey];
+  if(!dict){
+    return { title:'キャッチコピー', candidates:['（未設定）'], detail:'キャッチコピー辞書が未設定です。' };
+  }
+
+  const stateA = toLMH(scores[a]);
+  const stateB = toLMH(scores[b]);
+  const candKeys = getTwoCandidates(stateA, stateB);
+
+  const candidates = candKeys.map((k, idx)=>{
+    const text = dict[k] || '（未設定）';
+    const prefix = (candKeys.length===1) ? '' : `候補${idx+1}：`;
+    return `${prefix}${text}`;
+  });
+
+  // 根拠説明
+  const title = `上位2因子：${top1.label} × ${top2.label}`;
+  const lmhLine = `${top1.label}:${stateA}（${scores[a]}） / ${top2.label}:${stateB}（${scores[b]}）`;
+  const note = (stateA==='M' || stateB==='M')
+    ? '中程度(M)が含まれるため、二刀流として2候補を提示します。'
+    : '組み合わせが確定したため、キャッチコピーは1つです。';
+
+  const detail = `${lmhLine}\n${note}\nキー：${candKeys.join(' / ')}`;
+
+  return { title, candidates, detail };
+}
+
+function renderCatchcopy(scores){
+  const out = getCatchcopy(scores);
+  const candHtml = out.candidates.map(t=>{
+    return `<div style="padding:12px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; margin-top:10px;">
+      <div style="font-size:1.05rem; font-weight:900;">${t}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="muted small" style="margin-bottom:8px;">${out.title}</div>
+    ${candHtml}
+    <div class="hr"></div>
+    <div class="muted small"><b>根拠</b><br>${out.detail.replace(/\n/g,'<br>')}</div>
+  `;
+}
+
+function catchcopyPlainText(scores){
+  const out = getCatchcopy(scores);
+  return `${out.title}\n${out.detail}\n\n${out.candidates.join('\n')}`;
+}
+
+/* ============================
+   UI制御：3段階表示
+============================ */
+function show(el){ el.classList.add('show'); }
+function hide(el){ el.classList.remove('show'); }
+
+/* ============================
+   イベント
+============================ */
+let latestScores = null;
+
+document.getElementById('run').addEventListener('click', ()=>{
+  const res = calcScores();
+  const err = document.getElementById('error');
+  if(!res){ err.style.display='block'; return; }
+  err.style.display='none';
+
+  latestScores = res;
+
+  // STEP1表示
+  drawRadar(res);
+  document.getElementById('report').innerHTML = buildBlocks(res);
+  document.getElementById('summary').textContent = buildSummary(res);
+  document.getElementById('kpi').innerHTML = buildKPI(res);
+  show(document.getElementById('stage1'));
+
+  // STEP2/3ボタンを有効化（まだ表示しない）
+  document.getElementById('toStage2').disabled = false;
+  document.getElementById('toStage3').disabled = false;
+  document.getElementById('toStage3From2').disabled = false;
+
+  // コピー等
+  document.getElementById('copy').disabled = false;
+  document.getElementById('download').disabled = false;
+
+  // ステージ2/3は隠す（段階表示）
+  hide(document.getElementById('stage2'));
+  hide(document.getElementById('stage3'));
+  document.getElementById('copyCatch').disabled = true;
+  document.getElementById('saveImage').disabled = true;
+
+  // スクロール誘導
+  document.getElementById('stage1').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+document.getElementById('toStage2').addEventListener('click', ()=>{
+  if(!latestScores) return;
+  document.getElementById('matrix').innerHTML = buildMatrix(latestScores);
+  show(document.getElementById('stage2'));
+  hide(document.getElementById('stage3'));
+  document.getElementById('copyCatch').disabled = true;
+  document.getElementById('stage2').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+document.getElementById('toStage3').addEventListener('click', ()=>{
+  if(!latestScores) return;
+  document.getElementById('catchcopyBox').innerHTML = renderCatchcopy(latestScores);
+  show(document.getElementById('stage3'));
+  document.getElementById('copyCatch').disabled = false;
+  document.getElementById('saveImage').disabled = false;
+  document.getElementById('stage3').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+document.getElementById('toStage3From2').addEventListener('click', ()=>{
+  if(!latestScores) return;
+  document.getElementById('catchcopyBox').innerHTML = renderCatchcopy(latestScores);
+  show(document.getElementById('stage3'));
+  document.getElementById('copyCatch').disabled = false;
+  document.getElementById('saveImage').disabled = false;
+  document.getElementById('stage3').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+document.getElementById('reset').addEventListener('click', ()=>{
+  document.querySelectorAll('input[type=radio]').forEach(el=>el.checked=false);
+  document.getElementById('error').style.display='none';
+  document.getElementById('copyok').style.display='none';
+  chart?.destroy();
+
+  latestScores = null;
+
+  hide(document.getElementById('stage1'));
+  hide(document.getElementById('stage2'));
+  hide(document.getElementById('stage3'));
+
+  document.getElementById('download').disabled = true;
+  document.getElementById('copy').disabled = true;
+  document.getElementById('copyCatch').disabled = true;
+  document.getElementById('saveImage').disabled = true;
+
+  document.getElementById('toStage2').disabled = true;
+  document.getElementById('toStage3').disabled = true;
+  document.getElementById('toStage3From2').disabled = true;
+
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+
+document.getElementById('download').addEventListener('click', ()=>{
+  if(!chart) return;
+  const url = chart.toBase64Image(); const a=document.createElement('a');
+  a.href=url; a.download='short-bigfive.png'; a.click();
+});
+
+document.getElementById('copy').addEventListener('click', async ()=>{
+  if(!latestScores) return;
+  await navigator.clipboard.writeText(buildPlainText(latestScores));
+  const ok = document.getElementById('copyok');
+  ok.textContent = '①の解説テキストをコピーしました！';
+  ok.style.display='block';
+  setTimeout(()=>ok.style.display='none',1200);
+});
+
+document.getElementById('copyCatch').addEventListener('click', async ()=>{
+  if(!latestScores) return;
+  await navigator.clipboard.writeText(catchcopyPlainText(latestScores));
+  const ok = document.getElementById('copyok');
+  ok.textContent = 'キャッチコピーをコピーしました！';
+  ok.style.display='block';
+  setTimeout(()=>ok.style.display='none',1200);
+});
+
+/* ============================
+   結果を1枚の画像にして保存
+   （レーダー＋5因子＋キャッチコピー＋自分の回答）
+============================ */
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
+  ));
+}
+
+// 自分が選んだ10問の回答一覧
+function buildAnswerRows(){
+  return QUESTIONS.map(q=>{
+    const labelEl = document.querySelector(`.q[data-id="${q.id}"] label`);
+    const label = labelEl ? labelEl.textContent.replace(/^\s*\d+\.\s*/,'').trim() : '';
+    const sel = document.querySelector(`input[name="q${q.id}"]:checked`);
+    const v = sel ? sel.value : '-';
+    return `<div style="display:flex; gap:10px; padding:7px 0; border-bottom:1px solid #eee; font-size:13px;">
+      <div style="min-width:34px; font-weight:800; color:#1f6feb;">Q${q.id}</div>
+      <div style="flex:1;">${escapeHTML(label)}</div>
+      <div style="min-width:54px; text-align:center; font-weight:900; font-size:15px;">${v}<span style="color:#9ca3af; font-weight:500;">/7</span></div>
+    </div>`;
+  }).join('');
+}
+
+// キャプチャ領域の中身を組み立てる
+function buildCaptureHTML(scores){
+  const cc = getCatchcopy(scores);
+  const ccHtml = cc.candidates.map(t=>
+    `<div style="font-size:22px; font-weight:900; line-height:1.4; margin:6px 0;">${escapeHTML(t)}</div>`
+  ).join('');
+  const radarImg = chart ? chart.toBase64Image() : '';
+
+  return `
+    <div style="text-align:center; margin-bottom:8px;">
+      <div style="font-size:13px; color:#6b7280; letter-spacing:.04em;">ショート・ビッグファイブ適性検査</div>
+      <div style="font-size:18px; font-weight:800; margin-top:2px;">あなたの結果</div>
+    </div>
+
+    <div style="border:2px solid #16a34a; border-radius:14px; padding:16px; background:#f0fdf4; text-align:center; margin-bottom:18px;">
+      <div style="font-size:13px; font-weight:800; color:#16a34a; margin-bottom:6px;">★ あなたのキャッチコピー</div>
+      ${ccHtml}
+      <div style="font-size:12px; color:#6b7280; margin-top:8px;">${escapeHTML(cc.title)}</div>
+    </div>
+
+    ${radarImg ? `<div style="text-align:center; margin-bottom:18px;">
+      <img src="${radarImg}" alt="レーダーチャート" style="width:360px; max-width:100%;">
+    </div>` : ''}
+
+    <div style="font-size:15px; font-weight:800; margin:0 0 8px;">5因子レポート</div>
+    <div style="margin-bottom:18px;">${buildBlocks(scores)}</div>
+
+    <div style="font-size:15px; font-weight:800; margin:0 0 8px;">因子どうしの関係（マトリックス）</div>
+    <div style="margin-bottom:18px;">${buildMatrix(scores)}</div>
+
+    <div style="font-size:15px; font-weight:800; margin:0 0 4px;">あなたの回答（10問）</div>
+    <div style="font-size:11px; color:#6b7280; margin-bottom:6px;">1=全く当てはまらない／7=とても当てはまる</div>
+    <div>${buildAnswerRows()}</div>
+
+    <div style="font-size:11px; color:#9ca3af; margin-top:16px; text-align:center;">
+      ※キャッチコピーは固定ラベルではなく、活かし方を考えるための“仮のものさし”です。
+    </div>
+  `;
+}
+
+// オーバーレイ（長押し保存）を出す
+function showSaveOverlay(blob){
+  const url = URL.createObjectURL(blob);
+  document.getElementById('saveOverlayImg').src = url;
+  document.getElementById('saveOverlayDownload').href = url;
+  document.getElementById('saveOverlay').classList.add('show');
+}
+document.getElementById('saveOverlayClose').addEventListener('click', ()=>{
+  document.getElementById('saveOverlay').classList.remove('show');
+});
+
+document.getElementById('saveImage').addEventListener('click', async ()=>{
+  if(!latestScores) return;
+  const btn = document.getElementById('saveImage');
+  const original = btn.textContent;
+  btn.disabled = true; btn.textContent = '画像を作成中…';
+
+  try{
+    const root = document.getElementById('captureRoot');
+    root.innerHTML = buildCaptureHTML(latestScores);
+
+    const canvas = await html2canvas(root, {
+      backgroundColor:'#ffffff',
+      scale: Math.min(2, window.devicePixelRatio || 1) || 2,
+      useCORS:true,
+      windowWidth: 720
+    });
+
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+    root.innerHTML = '';
+
+    const file = new File([blob], 'tekisei-result.png', {type:'image/png'});
+
+    // ① スマホで一番確実：共有シート（→「画像を保存」が選べる）
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      try{
+        await navigator.share({files:[file], title:'適性検査の結果'});
+        return;
+      }catch(err){
+        if(err && err.name === 'AbortError') return; // ユーザーが閉じただけ
+        // 共有失敗時はフォールバックへ
+      }
+    }
+
+    // ② フォールバック：画像を表示して長押し保存／ダウンロード
+    showSaveOverlay(blob);
+
+  }catch(e){
+    alert('画像の作成に失敗しました。お手数ですが、スクリーンショットで保存してください。');
+    console.error(e);
+  }finally{
+    btn.disabled = false; btn.textContent = original;
+  }
+});
+
+</script>
+<script>
+const SCI=[{"id": "humanities", "name": "人文学", "depth": 1, "parentId": "philosophy", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "", "S": "", "C": ""}, {"id": "literature", "name": "文学・言語", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["education_lang", "media", "design"], "L": "文学作品の読解・批評、言語の構造、思想・哲学、歴史資料の分析を通じて人間の心や文化を深く理解する", "S": "文化財・歴史資料の保存と継承、多文化共生社会での相互理解不足、情報過多時代の読解力・思考力低下", "C": "出版・編集者、教員、学芸員、ライター、企画・広報"}, {"id": "literature_1", "name": "日本文学", "depth": 3, "parentId": "literature", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "日本語で書かれた文学作品の読み方と、時代ごとの言葉の移り変わりを学べる。", "S": "古い手紙や郷土資料を読めずに困っている図書館・自治体の人に、くずし字や古典を読み解いて意味を伝えられる。", "C": "国語教員・図書館司書・出版編集者・学芸員・新聞記者"}, {"id": "literature_2", "name": "英語・英文", "depth": 3, "parentId": "literature", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "英語の文章を正確に読み書きする力と、英語圏の文化や考え方を学べる。", "S": "海外の取引先とメールでやり取りする会社の人が、誤解なく意図を伝えたいときに、正しい英文で橋渡しできる。", "C": "英語教員・通訳・翻訳者・海外営業・客室乗務員"}, {"id": "literature_3", "name": "言語学", "depth": 3, "parentId": "literature", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "言葉がどんな規則で成り立ち、人がどうやって言葉を使うのかを学べる。", "S": "音声入力や翻訳アプリを作る人が『なぜ機械が言葉をうまく扱えないか』を解くために、言葉の規則をデータにして渡せる。", "C": "日本語教師・言語データの研究員・辞書編集者・AI開発の言語担当・大学研究者"}, {"id": "literature_4", "name": "創作・ライティング", "depth": 3, "parentId": "literature", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "物語や文章を組み立てて、人に伝わる形に仕上げる技術を学べる。", "S": "商品の良さをうまく言葉にできない店や企業に、心に届くキャッチコピーや紹介文を書いて売れる手助けができる。", "C": "作家・脚本家・コピーライター・Webライター・編集者"}, {"id": "history", "name": "歴史学", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["archaeology", "sociology"], "L": "歴史資料の分析、過去から現在を読み解く視点、地域や文化の成り立ちを学ぶ", "S": "文化財・歴史資料の保存と継承、地域の記憶・文化の喪失", "C": "学芸員、教員、編集者、まちづくり・観光"}, {"id": "history_1", "name": "日本史", "depth": 3, "parentId": "history", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "古文書の読み方や、史料から事実を確かめる方法を学ぶ。", "S": "古い文書が読めず先祖の土地の由来がわからない自治体や旧家のために、記録を解読して地域の歴史を残せる。", "C": "学芸員・歴史研究者・社会科教員・公務員（文化財担当）・出版編集"}, {"id": "history_2", "name": "東洋史", "depth": 3, "parentId": "history", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "漢文や現地語の史料を読み、アジアの国際関係の歴史を学ぶ。", "S": "近隣国との歴史認識のずれで対立する場面で、事実をもとに冷静な説明や交流の材料を提供できる。", "C": "研究者・学芸員・社会科教員・外務関連職・旅行・貿易関連"}, {"id": "history_3", "name": "考古学", "depth": 3, "parentId": "history", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "発掘の方法や、出土品から年代や暮らしを読み取る技術を学ぶ。", "S": "工事の前に遺跡があるか調べたい行政や開発業者のために、発掘して記録を残し貴重な遺跡を守れる。", "C": "発掘調査員・学芸員・文化財保護の公務員・研究者・博物館職員"}, {"id": "history_4", "name": "民俗学", "depth": 3, "parentId": "history", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "聞き取り調査の方法や、風習・伝承を記録し分析する力を学ぶ。", "S": "高齢化で祭りや伝統行事の担い手が消えそうな地域のために、記録を残し次世代へ伝える手助けができる。", "C": "学芸員・研究者・地域おこし協力隊・観光企画・出版編集"}, {"id": "philosophy_dept", "name": "哲学・倫理", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["law", "religion"], "L": "思想・哲学・倫理、論理の組み立て方そのものを学び、物事を根本から問い直す力を養う", "S": "価値観の対立、意思決定の難しさ、情報過多時代の判断力・思考力の低下", "C": "教員、出版・編集、研究者、企画職"}, {"id": "philosophy_dept_1", "name": "哲学", "depth": 3, "parentId": "philosophy_dept", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "概念を定義し、論の矛盾を見つけ、筋道立てて主張を組み立てる方法を学べる。", "S": "会議や話し合いで論点がずれてかみ合わない人たちに、何が本当の争点かを言葉で整理して見せられる。", "C": "中学・高校教員・編集者・記者・公務員・大学研究者"}, {"id": "philosophy_dept_2", "name": "倫理", "depth": 3, "parentId": "philosophy_dept", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "医療・環境・科学技術などの現場で、判断の根拠を立てて意見をまとめる方法を学べる。", "S": "病院や企業で「これは進めていいのか」と迷う担当者に、判断の理由と見落としを整理して示せる。", "C": "医療・福祉職・公務員・企業の倫理担当・教員・NPO職員"}, {"id": "philosophy_dept_3", "name": "宗教", "depth": 3, "parentId": "philosophy_dept", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "世界の宗教の歴史・教えと、それが社会や文化に与えてきた影響を学べる。", "S": "宗教の違いで誤解が起きる職場や地域で、相手の背景を踏まえて橋渡しできる人を増やせる。", "C": "学芸員・出版社員・旅行・観光業・国際機関職員・教員"}, {"id": "philosophy_dept_4", "name": "論理・哲学（分析系）", "depth": 3, "parentId": "philosophy_dept", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "論理の規則を使って、推論の正しさや言葉の意味を厳密に分析する方法を学べる。", "S": "AIやシステムの判断が筋の通ったものかを点検したい開発現場の、説明のあいまいさを減らせる。", "C": "システムエンジニア・データ分析職・大学研究者・教員・知財関連職"}, {"id": "psychology", "name": "心理学", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "人の心と行動のメカニズム、カウンセリング技法、心理統計・実験法、発達・社会心理学", "S": "増加するメンタルヘルス不調、職場のストレス、子どもの心のケア、依存症", "C": "公認心理師・臨床心理士、スクールカウンセラー、人事・マーケ、福祉"}, {"id": "clinical_psych", "name": "臨床心理", "depth": 3, "parentId": "psychology", "branchId": "humanities", "branchName": "人文学", "related": ["social_welfare", "nursing", "education_general"], "L": "心の不調への支援、カウンセリングと臨床心理の技法", "S": "メンタルヘルス不調の増加、子ども・職場の心のケア不足、依存症", "C": "公認心理師・臨床心理士、スクールカウンセラー、医療・福祉"}, {"id": "clinical_psych_1", "name": "臨床心理", "depth": 4, "parentId": "clinical_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "カウンセリングの技法や心の病気の見立て方を学ぶ。", "S": "病院に行くほどか迷う社会人や学生が、一人で抱え込まず安心して相談できる窓口がない困りごとを解決する。", "C": "公認心理師・臨床心理士・スクールカウンセラー・精神科クリニックの相談員・福祉施設の心理職"}, {"id": "clinical_psych_2", "name": "発達・教育心理", "depth": 4, "parentId": "clinical_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "年齢ごとの心の発達と、学びやすい教え方の理屈を学ぶ。", "S": "勉強につまずく子どもや、発達に特性のある子を持つ親が、その子に合った関わり方が分からず悩む困りごとを解決する。", "C": "小中高の教員・特別支援学校教員・児童発達支援の指導員・教育相談員・大学院進学"}, {"id": "clinical_psych_3", "name": "社会・産業心理", "depth": 4, "parentId": "clinical_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "集団や職場での人の心理と、行動データの調べ方を学ぶ。", "S": "社員が辞めたり職場の雰囲気が悪くて困る会社が、原因を見える化して働きやすさを改善できないという困りごとを解決する。", "C": "企業の人事・マーケティングリサーチ職・広告会社の企画職・人材コンサルタント・公務員"}, {"id": "clinical_psych_4", "name": "認知・脳科学", "depth": 4, "parentId": "clinical_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "記憶や知覚の仕組みを実験と脳の働きから学ぶ。", "S": "高齢者が使いにくいアプリや事故を起こしやすい機械を、人の認知に合わせて作り直したいという開発者の困りごとを解決する。", "C": "研究職・大学院進学・UXデザイナー・データアナリスト・医療機器メーカーの開発職"}, {"id": "cog_psych", "name": "認知・発達心理", "depth": 3, "parentId": "psychology", "branchId": "humanities", "branchName": "人文学", "related": ["education_general", "childcare"], "L": "人がどう学び育つかの認知・発達の仕組み", "S": "学びにつまずく子への支援、教育や子育ての現場の課題", "C": "研究者、教育・発達支援、人事"}, {"id": "cog_psych_1", "name": "発達心理", "depth": 4, "parentId": "cog_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "年齢ごとの心と体の発達の段階や、その変化を支える仕組みを学ぶ。", "S": "言葉が遅い子を心配する保護者や保育士に、その子に今必要な関わり方を示せる。", "C": "保育士・幼稚園教諭・児童福祉施設職員・発達支援員・研究者"}, {"id": "cog_psych_2", "name": "教育心理", "depth": 4, "parentId": "cog_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "効果的な教え方や、やる気の引き出し方、つまずきの原因の見つけ方を学ぶ。", "S": "授業についていけない生徒に、その子に合った学び方を見つけて先生が支えられる。", "C": "教員・スクールカウンセラー・教材開発者・学習塾運営・教育研究者"}, {"id": "cog_psych_3", "name": "臨床心理", "depth": 4, "parentId": "cog_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "悩みの聴き方やカウンセリングの技術、心の状態の見立て方を学ぶ。", "S": "学校に行けなくなった子や、職場で心が疲れた人が、安心して相談できる場をつくれる。", "C": "公認心理師・臨床心理士・スクールカウンセラー・医療機関の心理職・福祉相談員"}, {"id": "cog_psych_4", "name": "認知心理", "depth": 4, "parentId": "cog_psych", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "記憶や注意、判断といった心の働きを、実験やデータで調べる方法を学ぶ。", "S": "高齢者が間違えやすい操作画面を見直し、誰でも迷わず使える製品づくりに役立てられる。", "C": "UX/UIデザイナー・商品企画・データ分析職・広告マーケター・研究者"}, {"id": "religion", "name": "宗教・思想", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["philosophy_dept"], "L": "宗教・思想、人が何を信じ何に支えられて生きるかを学ぶ", "S": "価値観の多様化と相互理解、心の拠り所の喪失", "C": "教員、研究者、福祉・相談職"}, {"id": "religion_1", "name": "宗教", "depth": 3, "parentId": "religion", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "仏教・キリスト教・イスラム教などの教えや歴史、宗教が社会に果たす役割を学べる。", "S": "宗教の違いを知らずに外国人の習慣を誤解してしまう職場や学校で、すれ違いを減らす橋渡しができる。", "C": "宗教施設の職員・博物館学芸員・出版編集者・中高教員・研究者"}, {"id": "religion_2", "name": "哲学", "depth": 3, "parentId": "religion", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "物事を疑い、根拠を示して論理的に考え、議論を組み立てる力を学べる。", "S": "新しい技術やルールが本当に人を幸せにするのか判断に迷う場面で、立ち止まって考える筋道を示せる。", "C": "シンクタンク研究員・編集者・公務員・中高教員・コンサルタント"}, {"id": "religion_3", "name": "倫理", "depth": 3, "parentId": "religion", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "医療・環境・AIなど現代の難しい問題で、何が良い行動かを判断する考え方を学べる。", "S": "延命治療や個人情報の扱いで関係者の意見が割れたとき、患者や家族が納得できる決め方を整理できる。", "C": "病院の倫理委員・行政職員・NPO職員・企業のコンプライアンス担当・教員"}, {"id": "religion_4", "name": "日本思想", "depth": 3, "parentId": "religion", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "和歌・禅・武士道など、日本独自の価値観や美意識がどう生まれたかを学べる。", "S": "海外に日本文化を紹介する場面で、上辺でなく背景まで伝えて誤解なく理解してもらえる。", "C": "学芸員・観光ガイド・出版編集者・伝統文化の継承者・教員"}, {"id": "archaeology", "name": "考古・文化財", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["history"], "L": "遺跡・遺物から人類や地域の歴史をたどる調査・分析を学ぶ", "S": "文化財の保存・活用、地域資源の発掘", "C": "学芸員、文化財調査員、行政"}, {"id": "archaeology_1", "name": "考古学", "depth": 3, "parentId": "archaeology", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "発掘調査の方法、出土品から時代や暮らしを推理する読み解き方を学ぶ。", "S": "開発工事で見つかった遺跡を壊す前に正しく記録し、地域の歴史を消さずに残したいという自治体や住民の困りごとを解決する。", "C": "埋蔵文化財調査員・学芸員・発掘調査会社スタッフ・研究者・教員"}, {"id": "archaeology_2", "name": "文化財保存修復", "depth": 3, "parentId": "archaeology", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "絵具や木材・金属の傷み方と、薬品や道具を使った修復の技術を学ぶ。", "S": "古いお寺の仏像や昔の絵がボロボロになって困っている所有者や寺社が、次の世代まで実物を残せるようにする。", "C": "文化財修復技術者・博物館保存担当・美術品コンサバター・学芸員"}, {"id": "archaeology_3", "name": "民俗・文化人類学", "depth": 3, "parentId": "archaeology", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "フィールドワークでの聞き取りや観察を通して、地域文化の成り立ちを記録・分析する方法を学ぶ。", "S": "消えかけている地域の祭りや方言を、地元の人たちが記録に残し次の世代へ受け継げるよう手助けする。", "C": "博物館学芸員・自治体文化振興職員・観光企画・研究者・教員"}, {"id": "archaeology_4", "name": "歴史遺産・文化財活用", "depth": 3, "parentId": "archaeology", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "文化財を観光・教育・地域おこしに結びつける企画や運営の方法を学ぶ。", "S": "人口が減って元気をなくした地域が、地元の城跡や古い町並みを使って観光客を呼び、誇りと収入を取り戻せるようにする。", "C": "観光協会職員・自治体文化振興職員・博物館スタッフ・まちづくりプランナー・旅行会社"}, {"id": "human_sciences", "name": "人間科学", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["psychology", "sociology", "education_general", "sports", "social_welfare"], "L": "心理・社会・教育・健康をまたいで「人間とは何か」を総合的に学ぶ", "S": "単一分野では解けない複合的な人の課題", "C": "公務員、企画、福祉・心理職、一般企業"}, {"id": "human_sciences_1", "name": "臨床心理", "depth": 3, "parentId": "human_sciences", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "カウンセリングの技法や、不安・ストレスが起きる心のしくみを学べる。", "S": "不登校で学校に行けない子や、職場で心が疲れた大人が、相談できる相手にたどりつけない困りごとを減らせる。", "C": "公認心理師・スクールカウンセラー・病院の心理職・児童相談所職員・人事"}, {"id": "human_sciences_2", "name": "社会学", "depth": 3, "parentId": "human_sciences", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "アンケート調査やデータの読み方で、社会の動きを分析する力が身につく。", "S": "自治体が「若者がなぜこの町を出ていくのか」を理由がわからないまま対策できず困っている状況を、調査で解きほぐせる。", "C": "市役所・公務員・マスコミ記者・市場調査会社・NPO職員"}, {"id": "human_sciences_3", "name": "健康スポーツ科学", "depth": 3, "parentId": "human_sciences", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "運動が体や気持ちに与える効果と、健康づくりの指導法を学べる。", "S": "運動不足や生活習慣で体調を崩したお年寄りや働く人が、無理なく続けられる運動を見つけられない困りごとに応えられる。", "C": "保健体育教員・健康運動指導士・フィットネストレーナー・スポーツ用品メーカー・福祉施設職員"}, {"id": "human_sciences_4", "name": "教育学", "depth": 3, "parentId": "human_sciences", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "子どもの発達段階に合わせた教え方や、学びの場のつくり方を学べる。", "S": "勉強についていけない子や、外国にルーツのある子が、教室で取り残されてしまう困りごとに向き合える。", "C": "小中学校教員・学習塾講師・教育委員会職員・教材会社・児童福祉職"}, {"id": "liberal_arts", "name": "教養・リベラルアーツ", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["philosophy_dept", "literature", "sociology"], "L": "文理の枠を超え、政策・経済・環境・情報などを横断的に学び、複合課題への解決提案力を養う", "S": "地方創生、環境と経済の両立など単一分野では解けない複合的社会課題", "C": "公務員、コンサルタント、NPO、企画職"}, {"id": "liberal_arts_1", "name": "日本文学", "depth": 3, "parentId": "liberal_arts", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "日本の古典から現代までの作品を、言葉や時代と結びつけて読み解く方法を学ぶ。", "S": "古い文書や方言が読めず地域の歴史を語り継げない図書館員や郷土研究者の困りごとを、原文を正しく読み解いて支える。", "C": "国語教員・編集者・司書・学芸員・日本語教師"}, {"id": "liberal_arts_2", "name": "英語・英文", "depth": 3, "parentId": "liberal_arts", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "英語の読み書き会話と、英語圏の文学・文化・歴史を学ぶ。", "S": "海外と取引したい中小企業が、契約書や問い合わせの英語を正しく扱えず商談を逃す困りごとを解決する。", "C": "英語教員・通訳・翻訳者・貿易事務・外資系企業社員"}, {"id": "liberal_arts_3", "name": "哲学・倫理", "depth": 3, "parentId": "liberal_arts", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "物事を根本から問い直し、論理的に考えて議論する力を学ぶ。", "S": "AIや医療の現場で「どこまでやってよいか」の線引きに迷う担当者の判断を、考え方の整理で支える。", "C": "公務員・記者・出版編集者・倫理コンサルタント・教員"}, {"id": "liberal_arts_4", "name": "歴史・地域文化", "depth": 3, "parentId": "liberal_arts", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "史料や遺物をもとに、過去の出来事や地域の文化を調べて伝える方法を学ぶ。", "S": "観光客に町の魅力を説明できず人が来ない地方自治体の困りごとを、地域の歴史を掘り起こして解決する。", "C": "学芸員・公務員・観光プランナー・教員・文化財調査員"}, {"id": "culture_studies", "name": "文化学", "depth": 2, "parentId": "humanities", "branchId": "humanities", "branchName": "人文学", "related": ["history", "literature", "media"], "L": "日本文化・地域文化を読み解き、受け継ぎ・発信する力を学ぶ", "S": "地域文化の衰退、文化の継承と発信不足", "C": "学芸員、観光・地域おこし、メディア"}, {"id": "culture_studies_1", "name": "日本文学", "depth": 3, "parentId": "culture_studies", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "古典から現代までの作品を読み解き、作者の表現や時代背景を分析する方法を学ぶ。", "S": "地域に埋もれた古い手紙や日記を読める人が減っている問題に対し、昔の文章を現代の人にも分かる形で伝えられる。", "C": "国語教員・図書館司書・出版/編集者・学芸員・日本語教師"}, {"id": "culture_studies_2", "name": "文化財・歴史遺産", "depth": 3, "parentId": "culture_studies", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "文化財の年代や価値を調べる方法と、傷んだものを守り次に残す保存の技術を学ぶ。", "S": "後継者がいなくて壊れたり捨てられたりする地方のお寺や祭り道具を、調査して記録し守る手助けができる。", "C": "学芸員・文化財保護の公務員・博物館スタッフ・観光ガイド・保存修復技術者"}, {"id": "culture_studies_3", "name": "民俗・人類", "depth": 3, "parentId": "culture_studies", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "現地に行って人々の暮らしや習慣を聞き取り、記録してまとめる方法を学ぶ。", "S": "過疎で消えそうな村の盆踊りや方言を、住民から聞き取って記録し、次の世代に伝える手助けができる。", "C": "研究者・自治体の文化担当・観光企画・記者/ライター・博物館スタッフ"}, {"id": "culture_studies_4", "name": "地域文化・観光", "depth": 3, "parentId": "culture_studies", "branchId": "humanities", "branchName": "人文学", "related": [], "L": "地域の魅力を整理して伝える方法と、観光やイベントで人を呼ぶ企画の立て方を学ぶ。", "S": "人が減って元気のない町の商店や宿が、地元の特産や文化を生かしてお客さんを呼び込むのを手伝える。", "C": "観光協会職員・自治体の地域おこし担当・旅行会社・イベント企画・まちづくりNPO"}, {"id": "social", "name": "社会科学", "depth": 1, "parentId": "philosophy", "branchId": "social", "branchName": "社会科学", "related": [], "L": "", "S": "", "C": ""}, {"id": "law", "name": "法学", "depth": 2, "parentId": "social", "branchId": "social", "branchName": "社会科学", "related": ["politics", "philosophy_dept"], "L": "憲法・民法・刑法などの法体系、法的思考力(リーガルマインド)、政治制度、政策立案", "S": "契約・労働・消費者トラブル、企業コンプライアンス違反、人権侵害", "C": "弁護士・裁判官・検察官、公務員、企業法務、司法書士・行政書士"}, {"id": "law_1", "name": "公法・行政法", "depth": 3, "parentId": "law", "branchId": "social", "branchName": "社会科学", "related": [], "L": "憲法・行政手続き・国や自治体の権限と国民の権利の関係を学べる。", "S": "生活保護や保育園の入所を不当に断られた人が、行政に対して正しい手続きで異議を申し立てられるよう支える。", "C": "公務員・国家公務員・地方議員秘書・行政書士・弁護士"}, {"id": "law_2", "name": "民事法", "depth": 3, "parentId": "law", "branchId": "social", "branchName": "社会科学", "related": [], "L": "契約・損害賠償・家族や相続をめぐる権利と義務の決まりを学べる。", "S": "アパートの敷金を返してもらえない人や、遺産分けでもめている家族が、法律にもとづいて公平に話をまとめられるよう手助けする。", "C": "弁護士・司法書士・裁判所事務官・企業の法務担当・不動産関連職"}, {"id": "law_3", "name": "刑事法", "depth": 3, "parentId": "law", "branchId": "social", "branchName": "社会科学", "related": [], "L": "犯罪の成り立ち・刑罰・捜査や裁判が公正に行われる仕組みを学べる。", "S": "無実なのに疑われた人が不当に罰せられないようにし、また犯罪の被害にあった人が裁判で守られるようにする。", "C": "検察官・裁判官・弁護士・警察官・刑務官"}, {"id": "law_4", "name": "国際法", "depth": 3, "parentId": "law", "branchId": "social", "branchName": "社会科学", "related": [], "L": "条約・国際取引・難民や人権など国をまたぐ問題のルールを学べる。", "S": "外国に逃れてきた難民や、海外と取引する会社が、国際的な決まりにもとづいて不利益を受けないよう支える。", "C": "外交官・国際機関職員・商社の海外法務・通商関連の公務員・NPO職員"}, {"id": "politics", "name": "政治・国際", "depth": 2, "parentId": "social", "branchId": "social", "branchName": "社会科学", "related": ["law", "economics"], "L": "政治制度・国際関係・政策立案、社会の決め方と世界のつながり", "S": "行政制度の課題、国際紛争・難民、貿易摩擦、地域の政策課題", "C": "公務員、外交官、国際機関・NGO、企画職"}, {"id": "politics_1", "name": "政治", "depth": 3, "parentId": "politics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "選挙・議会・政党のしくみと、政策が決まっていく過程。", "S": "投票率が低くて自分の声が政治に届かないと感じる若者に、選挙や政策がどう動くかを伝え、参加しやすくする。", "C": "国家公務員・地方公務員・議員秘書・新聞記者・政策シンクタンク職員"}, {"id": "politics_2", "name": "国際関係", "depth": 3, "parentId": "politics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "国際機関のしくみ、外交、紛争や平和のつくられ方。", "S": "国どうしの対立や難民問題で困っている人々のために、話し合いで解決する道筋を考える。", "C": "外交官・国際機関職員・NGO職員・商社社員・国際ジャーナリスト"}, {"id": "politics_3", "name": "地域政策", "depth": 3, "parentId": "politics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "まちづくりの計画づくりと、行政と住民の協力のしかた。", "S": "バスが減って買い物に行けないお年寄りのために、地域でどう移動手段を支えるかを設計する。", "C": "市町村職員・まちづくりNPO職員・都市計画コンサルタント・地方議員・地域おこし協力隊"}, {"id": "politics_4", "name": "法律", "depth": 3, "parentId": "politics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "憲法・民法・刑法などの条文の読み方と、もめごとの解決手順。", "S": "お金や契約のトラブルで泣き寝入りしそうな人のために、法律にもとづく正しい解決方法を示す。", "C": "裁判官・弁護士・検察官・公務員・企業の法務担当"}, {"id": "economics", "name": "経済学", "depth": 2, "parentId": "social", "branchId": "social", "branchName": "社会科学", "related": ["business", "politics"], "L": "ミクロ・マクロ経済学、財政・金融、計量経済学、経済データ分析", "S": "景気変動・インフレ、所得格差、地域経済の衰退、年金・財政問題", "C": "銀行・証券・保険、公務員、シンクタンク、データアナリスト"}, {"id": "economics_1", "name": "経済", "depth": 3, "parentId": "economics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "景気・物価・貿易など、社会全体でお金とモノが動く仕組み。", "S": "値上げや失業で生活が苦しい人たちに対して、なぜそれが起きるのかを説明し、政府や日銀がどう手を打てばよいかを考える助けになる。", "C": "銀行員・公務員・シンクタンク研究員・新聞記者・大学院進学"}, {"id": "economics_2", "name": "経営", "depth": 3, "parentId": "economics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "会社の経営戦略・組織のまとめ方・商品の売り方。", "S": "売上が伸びず潰れそうな町の小さな会社に対して、どこを直せば客が増え社員が辞めずに済むかを一緒に考えられる。", "C": "会社員(企画・営業)・起業家・経営コンサルタント・人事担当・家業の後継者"}, {"id": "economics_3", "name": "会計・ファイナンス", "depth": 3, "parentId": "economics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "帳簿のつけ方・決算書の読み方・お金を運用する仕組み。", "S": "お金の出入りがどんぶり勘定で赤字に気づけない経営者や、貯金をどう増やすか迷う人に、数字で正しい判断材料を渡せる。", "C": "公認会計士・税理士・経理担当・銀行や証券会社の社員・ファイナンシャルプランナー"}, {"id": "economics_4", "name": "国際経済", "depth": 3, "parentId": "economics", "branchId": "social", "branchName": "社会科学", "related": [], "L": "貿易の仕組み・為替(円高円安)・海外と日本の経済のつながり。", "S": "円安で輸入品が高くなり困る店や、海外に商品を売りたいのにやり方がわからない中小企業の悩みに答えられる。", "C": "商社員・貿易会社社員・外資系企業社員・国際機関職員・通関士"}, {"id": "business", "name": "経営・商学", "depth": 2, "parentId": "social", "branchId": "social", "branchName": "社会科学", "related": ["economics", "info_system", "media"], "L": "企業経営の戦略、組織マネジメント、会計・財務、マーケティング、起業の方法論", "S": "企業の生産性低迷、後継者不足、中小企業の経営難、新規事業創出の停滞", "C": "企画・営業・経理、コンサルタント、起業家"}, {"id": "business_1", "name": "経営", "depth": 3, "parentId": "business", "branchId": "social", "branchName": "社会科学", "related": [], "L": "組織・人・お金・戦略を組み合わせて事業全体を動かす考え方を学べる。", "S": "売上が伸びず人手も足りない町の中小企業が、何から手をつければ立て直せるか分からない、という悩みに道筋を示せる。", "C": "経営企画・起業/家業の後継ぎ・コンサルタント・銀行員・店舗マネージャー"}, {"id": "business_2", "name": "会計・ファイナンス", "depth": 3, "parentId": "business", "branchId": "social", "branchName": "社会科学", "related": [], "L": "簿記・決算書の読み方や、投資・資金の集め方といったお金の専門技術を学べる。", "S": "数字に弱い小さな会社の社長が、自分の店が本当に儲かっているのか分からず不安、という困りごとを解消できる。", "C": "公認会計士・税理士・経理/財務・証券アナリスト・銀行融資担当"}, {"id": "business_3", "name": "マーケティング", "depth": 3, "parentId": "business", "branchId": "social", "branchName": "社会科学", "related": [], "L": "市場や消費者の調査、ブランド作り、広告・販売の仕組みを学べる。", "S": "良い商品なのに知られず売れない地方メーカーが、誰にどう届ければ買ってもらえるか分からない、という課題を解決できる。", "C": "商品企画・広告/PR・市場調査員・販売促進担当・ECサイト運営"}, {"id": "business_4", "name": "経営情報", "depth": 3, "parentId": "business", "branchId": "social", "branchName": "社会科学", "related": [], "L": "データ分析や情報システムを使って業務を効率化する方法を学べる。", "S": "紙の手作業に追われて残業が減らない会社の事務員が、どこをデジタル化すれば楽になるか分からない、という困りごとを助けられる。", "C": "ITコンサルタント・データアナリスト・システム企画・社内SE・業務改善担当"}, {"id": "sociology", "name": "社会学", "depth": 2, "parentId": "social", "branchId": "social", "branchName": "社会科学", "related": ["social_welfare", "media", "history"], "L": "社会調査の手法、家族・地域・労働などの社会現象の分析、メディア論", "S": "少子高齢化、地域コミュニティの希薄化、SNS時代の情報問題、格差・貧困", "C": "マスコミ・広告、市場調査、公務員、NPO、社会福祉士"}, {"id": "sociology_1", "name": "家族社会学", "depth": 3, "parentId": "sociology", "branchId": "social", "branchName": "社会科学", "related": [], "L": "時代や国による家族のかたちの違いと、その背景にある仕組みを学べる。", "S": "共働きで子育てに悩む親や、家族の介護を一人で抱える人の困りごとを、社会の支え方として考える。", "C": "公務員（福祉・子育て支援）・NPO職員・研究者・新聞記者・人材会社"}, {"id": "sociology_2", "name": "都市・地域社会学", "depth": 3, "parentId": "sociology", "branchId": "social", "branchName": "社会科学", "related": [], "L": "町がにぎわったり寂れたりする理由と、地域の人をつなぐ方法を学べる。", "S": "若者が出ていって元気がなくなった地方の町で、暮らす人が住み続けられる仕組みを考える。", "C": "自治体職員・まちづくり団体スタッフ・不動産企画・コンサルタント・地域おこし協力隊"}, {"id": "sociology_3", "name": "メディア・情報社会学", "depth": 3, "parentId": "sociology", "branchId": "social", "branchName": "社会科学", "related": [], "L": "情報がどう広がり、人々の意見や行動をどう動かすかを学べる。", "S": "デマやネットの炎上で傷つく人や、間違った情報を信じてしまう人の困りごとに向き合う。", "C": "広告・マーケティング・テレビ/出版・ウェブ企業・広報担当"}, {"id": "sociology_4", "name": "福祉社会学", "depth": 3, "parentId": "sociology", "branchId": "social", "branchName": "社会科学", "related": [], "L": "年金や生活保護など、人の暮らしを支える社会の仕組みを学べる。", "S": "収入が少なくて生活が苦しい人や、頼れる家族がいない高齢者が安心して暮らせる方法を考える。", "C": "社会福祉士・公務員（福祉）・介護/医療機関・NPO職員・社会保険関係"}, {"id": "social_welfare", "name": "社会福祉", "depth": 2, "parentId": "social", "branchId": "social", "branchName": "社会科学", "related": ["nursing", "clinical_psych", "childcare"], "L": "社会保障制度、相談援助技術(ソーシャルワーク)、高齢者・障害者・児童福祉、介護技術", "S": "超高齢社会の介護人材不足、子どもの貧困・虐待、障害者支援、生活困窮者支援", "C": "社会福祉士、精神保健福祉士、介護福祉士、福祉施設職員、公務員(福祉職)"}, {"id": "social_welfare_1", "name": "社会福祉", "depth": 3, "parentId": "social_welfare", "branchId": "social", "branchName": "社会科学", "related": [], "L": "相談援助の進め方、介護・障害・高齢などの福祉制度、生活に困った人への支援計画の立て方を学ぶ。", "S": "介護が必要になった高齢者や、一人で手続きできない人が、どの制度を使えばよいか分からず孤立してしまう困りごとを支える。", "C": "社会福祉士・スクールソーシャルワーカー・福祉施設の相談員・自治体の福祉職員・地域包括支援センター職員"}, {"id": "social_welfare_2", "name": "社会保障・公共政策", "depth": 3, "parentId": "social_welfare", "branchId": "social", "branchName": "社会科学", "related": [], "L": "年金・医療・雇用などの社会保障制度の仕組みと、税や財源をどう配分するかの考え方を学ぶ。", "S": "病気や失業で収入が途絶えた人が、生活費や医療費の心配なく暮らせるよう、社会全体で支える仕組みを整える困りごとに取り組む。", "C": "公務員（福祉・労働行政）・社会保険労務士・自治体職員・シンクタンク研究員・NPO職員"}, {"id": "social_welfare_3", "name": "子ども・家庭福祉", "depth": 3, "parentId": "social_welfare", "branchId": "social", "branchName": "社会科学", "related": [], "L": "児童虐待や子どもの貧困への対応、保育や里親など子どもを守る制度のしくみを学ぶ。", "S": "親が頼れず孤立した家庭で、十分にケアされない子どもが安心して育つ場や支援につながれない困りごとを支える。", "C": "児童福祉司・保育士・児童養護施設職員・スクールソーシャルワーカー・家庭裁判所調査官"}, {"id": "social_welfare_4", "name": "精神保健福祉", "depth": 3, "parentId": "social_welfare", "branchId": "social", "branchName": "社会科学", "related": [], "L": "精神疾患のある人への相談援助、医療機関との連携、地域で暮らすための支援のしかたを学ぶ。", "S": "うつや統合失調症などで働けなくなった人が、退院後に行き場を失い社会から孤立してしまう困りごとを支える。", "C": "精神保健福祉士・病院の医療ソーシャルワーカー・就労支援事業所の支援員・保健所職員・地域活動支援センター職員"}, {"id": "science", "name": "自然科学", "depth": 1, "parentId": "philosophy", "branchId": "science", "branchName": "自然科学", "related": [], "L": "", "S": "", "C": ""}, {"id": "math", "name": "数学", "depth": 2, "parentId": "science", "branchId": "science", "branchName": "自然科学", "related": ["info_cs", "physics", "economics"], "L": "数と論理を扱う基礎科学。数理的思考があらゆる技術・データの土台になる", "S": "科学技術の基盤となる未解明問題、データ・AIの理論的支え", "C": "研究者、教員、データサイエンティスト、メーカー"}, {"id": "math_1", "name": "純粋数学", "depth": 3, "parentId": "math", "branchId": "science", "branchName": "自然科学", "related": [], "L": "数や図形の性質を、論理を積み重ねて証明する考え方を学ぶ。", "S": "暗号やセキュリティの研究者が、銀行やネット通信の情報を盗まれないようにする仕組みの土台を作れる。", "C": "数学教員・大学研究者・暗号技術者・システムエンジニア・アクチュアリー"}, {"id": "math_2", "name": "応用数学", "depth": 3, "parentId": "math", "branchId": "science", "branchName": "自然科学", "related": [], "L": "現実の現象を数式に直し、計算で予測・最適化する方法を学ぶ。", "S": "防災担当者が、台風や洪水がどこまで広がるかを事前に計算して避難を呼びかけられる。", "C": "研究開発技術者・気象データ解析・金融工学スタッフ・ソフトウェア開発・大学研究者"}, {"id": "math_3", "name": "統計・データサイエンス", "depth": 3, "parentId": "math", "branchId": "science", "branchName": "自然科学", "related": [], "L": "データの集め方・読み方と、AIに学習させる統計の基礎を学ぶ。", "S": "お店の経営者が、売上データから売れ筋を見抜き、無駄な仕入れや食品ロスを減らせる。", "C": "データサイエンティスト・統計解析員・AIエンジニア・マーケティングリサーチ・品質管理"}, {"id": "physics", "name": "物理学", "depth": 2, "parentId": "science", "branchId": "science", "branchName": "自然科学", "related": ["math", "ee", "mechanical"], "L": "物質・力・エネルギーの法則を解明する基礎科学", "S": "新素材・新エネルギーの探索、科学技術の基盤課題", "C": "研究者、教員、メーカー研究開発"}, {"id": "physics_1", "name": "理論物理", "depth": 3, "parentId": "physics", "branchId": "science", "branchName": "自然科学", "related": [], "L": "相対性理論や量子力学などの理論を数式で組み立てて理解する。", "S": "新しい材料やエネルギーを作る研究者が「なぜそうなるのか」を計算で確かめたいときの土台を提供する。", "C": "研究者・大学教員・データサイエンティスト・システムエンジニア・中学高校教員"}, {"id": "physics_2", "name": "応用物理", "depth": 3, "parentId": "physics", "branchId": "science", "branchName": "自然科学", "related": [], "L": "半導体やレーザーなど、物理を活かした装置や材料の作り方を学ぶ。", "S": "電気をもっと省エネで使いたいメーカー技術者の、性能の良い部品づくりの困りごとに応える。", "C": "電機メーカー技術者・半導体エンジニア・材料開発者・特許関連職・研究者"}, {"id": "physics_3", "name": "宇宙・天文", "depth": 3, "parentId": "physics", "branchId": "science", "branchName": "自然科学", "related": [], "L": "望遠鏡や人工衛星のデータから、星や宇宙の成り立ちを読み解く。", "S": "気象や災害を予測したい人が頼る人工衛星やセンサー技術の、観測精度を上げる課題に貢献する。", "C": "天文研究者・宇宙開発技術者(JAXA等)・プラネタリウム解説員・気象関連職・科学館スタッフ"}, {"id": "physics_4", "name": "物理工学", "depth": 3, "parentId": "physics", "branchId": "science", "branchName": "自然科学", "related": [], "L": "熱や流体、力学を使ってエネルギー設備や機械を設計する力を学ぶ。", "S": "電力会社や交通機関が、事故を減らし無駄なくエネルギーを使いたいという困りごとを解決する。", "C": "プラントエンジニア・エネルギー会社技術者・自動車設計者・原子力技術者・公務員(技術職)"}, {"id": "chemistry", "name": "化学", "depth": 2, "parentId": "science", "branchId": "science", "branchName": "自然科学", "related": ["materials", "pharmacy", "agriculture"], "L": "物質の構造と変化を扱い、素材・薬・食を支える基礎科学", "S": "新素材・環境負荷低減、資源リサイクル", "C": "化学・素材・製薬メーカー、品質管理、研究者"}, {"id": "chemistry_1", "name": "有機化学", "depth": 3, "parentId": "chemistry", "branchId": "science", "branchName": "自然科学", "related": [], "L": "炭素化合物の構造と合成反応のしくみを学べる。", "S": "病気で困っている患者のために、効きめが高く副作用の少ない新しい薬の候補物質を設計できる。", "C": "製薬研究者・化学メーカー開発職・化粧品研究者・大学研究者・高校理科教員"}, {"id": "chemistry_2", "name": "分析化学", "depth": 3, "parentId": "chemistry", "branchId": "science", "branchName": "自然科学", "related": [], "L": "成分を検出し量を測定する機器と手法を学べる。", "S": "工場排水に有害物質が混じっていないか調べ、近くに住む人の健康被害を未然に防げる。", "C": "品質管理職・食品分析技術者・環境調査員・科学捜査研究員・分析機器メーカー社員"}, {"id": "chemistry_3", "name": "応用化学", "depth": 3, "parentId": "chemistry", "branchId": "science", "branchName": "自然科学", "related": [], "L": "材料や製品を設計し工業生産につなげる技術を学べる。", "S": "スマホをもっと長く使いたい人のために、軽くて長持ちする新しい電池材料を開発できる。", "C": "素材メーカー開発職・電池技術者・化学プラント技術者・特許技術者・生産管理職"}, {"id": "chemistry_4", "name": "生命化学", "depth": 3, "parentId": "chemistry", "branchId": "science", "branchName": "自然科学", "related": [], "L": "体内の物質変化や遺伝・酵素のしくみを学べる。", "S": "原因のわからない病気で苦しむ人のために、体内で何が起きているかを分子レベルで突き止められる。", "C": "バイオ研究者・食品開発職・医薬品研究者・検査技師・大学研究者"}, {"id": "biology", "name": "生物学", "depth": 2, "parentId": "science", "branchId": "science", "branchName": "自然科学", "related": ["agriculture", "medicine", "environment"], "L": "生命現象のメカニズムを探り、医療・農・環境の入り口を学ぶ", "S": "生命科学の未解明問題、医療・食・環境の基盤課題", "C": "研究者、メーカー研究開発、教員"}, {"id": "biology_1", "name": "分子生物学", "depth": 3, "parentId": "biology", "branchId": "science", "branchName": "自然科学", "related": [], "L": "遺伝子やたんぱく質のはたらきと、それを調べる実験のやり方。", "S": "がんや遺伝の病気で困っている患者さんに、原因の仕組みから新しい薬や検査をつくる手がかりを出せる。", "C": "製薬会社の研究員・大学や研究所の研究者・臨床検査技師・バイオ企業の技術者・食品メーカー開発"}, {"id": "biology_2", "name": "生態学", "depth": 3, "parentId": "biology", "branchId": "science", "branchName": "自然科学", "related": [], "L": "生き物と環境の関わり方、種の数や分布の調べ方。", "S": "絶滅しそうな動物や荒れた森を守りたい自治体や地域の人に、どう手を入れれば回復するかを示せる。", "C": "環境コンサルタント・自然保護団体職員・公務員(環境部局)・動物園や水族館の飼育員・国立公園レンジャー"}, {"id": "biology_3", "name": "農学・植物科学", "depth": 3, "parentId": "biology", "branchId": "science", "branchName": "自然科学", "related": [], "L": "作物の育て方・品種改良・土や肥料のしくみ。", "S": "天候不順や害虫で収穫が減って困る農家に、丈夫で多く採れる品種や栽培法を届けられる。", "C": "種苗会社の研究員・農業法人や農協職員・食品メーカー・公務員(農業普及員)・農業高校教員"}, {"id": "biology_4", "name": "微生物学", "depth": 3, "parentId": "biology", "branchId": "science", "branchName": "自然科学", "related": [], "L": "細菌やウイルスの育て方・性質と、その制御のしかた。", "S": "食中毒や感染症の流行に困る病院や食品工場に、原因の特定と防ぐ方法を提供できる。", "C": "食品メーカーの品質管理・製薬会社の研究員・臨床検査技師・醸造や発酵企業の技術者・検疫や保健所の職員"}, {"id": "earth", "name": "地学・地球環境", "depth": 2, "parentId": "science", "branchId": "science", "branchName": "自然科学", "related": ["environment", "civil"], "L": "地球・気象・地質のメカニズム、防災を学ぶ", "S": "気象災害の予測、防災・減災、地球環境のモニタリング", "C": "気象・環境関連、研究者、公務員"}, {"id": "earth_1", "name": "地球科学", "depth": 3, "parentId": "earth", "branchId": "science", "branchName": "自然科学", "related": [], "L": "岩石・地層・火山・地震から地球の歴史と仕組みを読み解く方法。", "S": "地盤の弱い土地に家を建てたい人が、地震や土砂崩れの危険を事前に知れずに困る問題を、地質調査で減らせる。", "C": "地質調査技術者・博物館学芸員・資源探査会社・公務員（防災)・研究者"}, {"id": "earth_2", "name": "大気・気象", "depth": 3, "parentId": "earth", "branchId": "science", "branchName": "自然科学", "related": [], "L": "気象観測のデータとコンピュータを使って天気や気候を予測する技術。", "S": "農家が大雨や霜の時期を読めずに作物をだめにしてしまう困りごとを、精度の高い予報で防ぐ手助けになる。", "C": "気象予報士・気象庁職員・防災コンサルタント・航空気象担当・研究者"}, {"id": "earth_3", "name": "環境科学", "depth": 3, "parentId": "earth", "branchId": "science", "branchName": "自然科学", "related": [], "L": "水質や大気のよごれを測り、自然環境を回復・保全する方法。", "S": "川の近くに住む人が工場排水で水が汚れて困る問題を、汚染の原因調査と対策で改善できる。", "C": "環境分析技術者・自治体の環境職・環境コンサルタント・NPO職員・研究者"}, {"id": "earth_4", "name": "防災・減災", "depth": 3, "parentId": "earth", "branchId": "science", "branchName": "自然科学", "related": [], "L": "災害の起こり方と、被害を減らすまちづくりや避難計画のつくり方。", "S": "津波が来る地域の住民が、どこへどう逃げればよいかわからず命を落とす危険を、避難計画づくりで減らせる。", "C": "自治体の防災担当・建設コンサルタント・消防・損害保険会社・研究者"}, {"id": "engineering", "name": "工学・技術", "depth": 1, "parentId": "philosophy", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "", "S": "", "C": ""}, {"id": "mechanical", "name": "機械工学", "depth": 2, "parentId": "engineering", "branchId": "engineering", "branchName": "工学・技術", "related": ["ee", "physics"], "L": "力学・材料・熱・流体の4力学、設計・製図、ロボティクス、生産技術", "S": "製造業の人手不足を補う自動化、省エネ機械の開発、ものづくり技術の継承", "C": "自動車・機械メーカーの設計開発、生産技術者、ロボットエンジニア"}, {"id": "mechanical_1", "name": "機械システム", "depth": 3, "parentId": "mechanical", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "力学・材料・機械要素をもとに動く装置を設計する技術を学ぶ。", "S": "工場で働く人が、すぐ壊れたり重すぎたりする機械に困っている状況を、丈夫で扱いやすい設計で解決する。", "C": "機械設計エンジニア・自動車メーカー技術者・生産技術職・特許関連職"}, {"id": "mechanical_2", "name": "ロボット・制御", "depth": 3, "parentId": "mechanical", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "センサーで状況を読み取り機械を自動で動かす制御技術を学ぶ。", "S": "人手が足りない介護や倉庫の現場で、重い物の運搬や見守りをロボットが代わりに行えるようにする。", "C": "ロボット開発エンジニア・自動制御技術者・FA機器メーカー職・組込みエンジニア"}, {"id": "mechanical_3", "name": "航空宇宙", "depth": 3, "parentId": "mechanical", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "空気力学や軽量構造をもとに飛行する機体を設計する技術を学ぶ。", "S": "遠くへ早く安全に移動したい人や、災害地に物資を届けたい現場の困りごとを、飛行機やドローンの設計で支える。", "C": "航空機メーカー技術者・宇宙開発技術者・ドローン開発職・整備設計職"}, {"id": "mechanical_4", "name": "エネルギー・熱", "depth": 3, "parentId": "mechanical", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "熱・流体・エネルギー変換のしくみを使い装置の効率を高める技術を学ぶ。", "S": "電気代や燃料費の高さに困る家庭や工場に、より少ないエネルギーで動く機器を提供する。", "C": "プラント技術者・空調機器エンジニア・自動車パワートレイン職・エネルギー会社技術職"}, {"id": "ee", "name": "電気・電子", "depth": 2, "parentId": "engineering", "branchId": "engineering", "branchName": "工学・技術", "related": ["mechanical", "info_cs"], "L": "電気回路・電子デバイス、半導体、通信技術、電力システム、制御工学", "S": "半導体不足、電力の安定供給、再生可能エネルギー導入、通信インフラ高度化", "C": "電機・半導体メーカー、電力・通信会社、回路設計エンジニア"}, {"id": "ee_1", "name": "電気工学", "depth": 3, "parentId": "ee", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "発電・送電・モーターなど大きな電力を安全に扱う技術。", "S": "地域住民が台風や地震のあとも停電せず電気を使い続けられるよう、壊れにくい電力網をつくる困りごとに応える。", "C": "電力会社の技術者・電気主任技術者・電機メーカー設計・鉄道の電気技術者・設備設計"}, {"id": "ee_2", "name": "電子工学", "depth": 3, "parentId": "ee", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "半導体やセンサーなど小さな電子部品の設計と仕組み。", "S": "スマホや家電メーカーが、より小さく安く長持ちする部品を作れず製品を安くできない困りごとを解決する。", "C": "半導体メーカー技術者・家電設計・自動車部品エンジニア・センサー開発・回路設計"}, {"id": "ee_3", "name": "情報通信", "depth": 3, "parentId": "ee", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "電波や光で大量のデータを速く正確に送る通信技術。", "S": "離島や山間部に住む人が都市と同じ速さでネットや動画を使えない通信格差の困りごとに応える。", "C": "通信会社のネットワーク技術者・通信機器メーカー・スマホ開発・放送局技術・基地局エンジニア"}, {"id": "ee_4", "name": "制御・メカトロニクス", "depth": 3, "parentId": "ee", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "センサーとモーターで機械やロボットを自動で正確に動かす技術。", "S": "人手不足の工場や農家が、危険・単調な作業を機械に任せて安全に働けない困りごとを解決する。", "C": "ロボット開発技術者・工場自動化エンジニア・自動車制御開発・産業機械メーカー・組込みエンジニア"}, {"id": "civil", "name": "土木・都市", "depth": 2, "parentId": "engineering", "branchId": "engineering", "branchName": "工学・技術", "related": ["architecture", "earth"], "L": "橋梁・道路などインフラの計画・施工・維持管理、都市計画", "S": "老朽化インフラの維持更新、災害に強いまちづくり、脱炭素", "C": "施工管理技士、ゼネコン、公務員(土木職)"}, {"id": "civil_1", "name": "土木工学", "depth": 3, "parentId": "civil", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "橋やトンネルなどの構造物を安全に設計・施工するための力学と材料の知識。", "S": "古くなった橋やトンネルが壊れて、通勤や物流に使う人が危険にさらされる問題を、点検と補強の技術で防ぐ。", "C": "建設会社の技術者(施工管理)・建設コンサルタント・公務員(土木職)・橋やダムの設計技術者"}, {"id": "civil_2", "name": "都市・環境デザイン", "depth": 3, "parentId": "civil", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "人が住みやすいまちの配置や交通の流れを計画する都市計画の手法。", "S": "駅前に店や住宅がバラバラに建って暮らしにくくなった地域で、住民が買い物や通院をしやすいまちに整え直す。", "C": "都市計画コンサルタント・公務員(都市計画職)・不動産デベロッパー・交通計画の技術者"}, {"id": "civil_3", "name": "防災・減災工学", "depth": 3, "parentId": "civil", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "地震や水害の被害を予測し、堤防や避難計画で被害を減らす技術。", "S": "川のそばに住む人が大雨のたびに浸水で家財を失う問題を、堤防やハザードマップの整備で減らす。", "C": "防災コンサルタント・公務員(防災・河川管理職)・気象や水文の研究職・建設会社の防災技術者"}, {"id": "civil_4", "name": "環境・水工学", "depth": 3, "parentId": "civil", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "飲み水や排水をきれいに循環させる上下水道と水処理の仕組み。", "S": "下水処理が追いつかず川や海が汚れて、漁業や水遊びをする人が困る問題を、浄化技術で改善する。", "C": "水道局・公務員(環境・上下水道職)・プラント設計技術者・環境コンサルタント・水処理メーカー技術者"}, {"id": "architecture", "name": "建築", "depth": 2, "parentId": "engineering", "branchId": "engineering", "branchName": "工学・技術", "related": ["civil", "design", "environment"], "L": "建築設計・構造・環境設備、都市計画、CAD・製図", "S": "老朽化インフラ、災害に強いまちづくり、空き家問題、脱炭素建築", "C": "建築士、施工管理技士、設計事務所、インテリアコーディネーター"}, {"id": "architecture_1", "name": "建築設計", "depth": 3, "parentId": "architecture", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "空間のかたち・間取り・デザインを図面と模型で形にする方法を学ぶ。", "S": "保育園や高齢者施設で、子どもや車いすの人が安全で過ごしやすい間取りがほしいという困りごとに応える。", "C": "建築士・設計事務所スタッフ・ハウスメーカー設計担当・インテリアデザイナー・公務員（営繕）"}, {"id": "architecture_2", "name": "建築構造・耐震", "depth": 3, "parentId": "architecture", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "力の流れや地震の揺れを計算し、安全な骨組みを設計する方法を学ぶ。", "S": "地震が多い地域で暮らす家族が、大きな揺れでも家がつぶれず命を守れる住まいがほしいという不安に応える。", "C": "構造設計者・ゼネコン技術者・耐震診断士・建設コンサルタント・研究者"}, {"id": "architecture_3", "name": "都市・環境計画", "depth": 3, "parentId": "architecture", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "街づくり・交通・防災・景観をまちの単位で計画する方法を学ぶ。", "S": "お年寄りが増えた町で、買い物や病院に歩いて行けて災害時も避難しやすい街にしたいという地域の願いに応える。", "C": "都市計画コンサルタント・自治体のまちづくり職員・デベロッパー・交通計画技術者・ランドスケープデザイナー"}, {"id": "architecture_4", "name": "建築環境・設備", "depth": 3, "parentId": "architecture", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "空調・照明・断熱・省エネを物理と設備技術でととのえる方法を学ぶ。", "S": "光熱費の高さや夏の暑さで困っている家庭に、少ないエネルギーで快適に暮らせる住まいを届ける。", "C": "設備設計者・空調エンジニア・省エネコンサルタント・建材メーカー技術者・環境系研究者"}, {"id": "materials", "name": "材料・応用化学", "depth": 2, "parentId": "engineering", "branchId": "engineering", "branchName": "工学・技術", "related": ["chemistry", "mechanical"], "L": "有機・無機・物理化学、高分子、新素材開発、化学プロセス", "S": "脱プラスチック・環境負荷低減、電池・半導体材料の開発、資源リサイクル", "C": "化学・素材・製薬メーカーの研究開発、化学プラント技術者"}, {"id": "materials_1", "name": "応用化学", "depth": 3, "parentId": "materials", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "目的の性質を持つ物質を、化学反応を設計して合成する方法。", "S": "薬を作る研究者が、副作用の少ない新しい薬の成分を効率よく合成できずに困っている状況を解決する。", "C": "化学メーカー研究職・製薬会社・化粧品開発・食品メーカー・特許技術者"}, {"id": "materials_2", "name": "材料工学", "depth": 3, "parentId": "materials", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "材料の内部構造を調べ、強さ・軽さ・熱への強さを設計する方法。", "S": "飛行機メーカーの技術者が、軽くて壊れにくい機体の材料が見つからず燃費を下げられない困りごとを解決する。", "C": "自動車メーカー・鉄鋼会社・電機メーカー材料技術・航空宇宙・材料試験技術者"}, {"id": "materials_3", "name": "高分子・化学工学", "depth": 3, "parentId": "materials", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "化学製品を工場で安全かつ効率よく大量生産する工程と装置の設計。", "S": "工場の生産管理者が、新製品を作りたいのに大量生産すると品質がばらつき採算が合わない困りごとを解決する。", "C": "化学プラント技術者・素材メーカー生産技術・エネルギー会社・食品プラント・環境エンジニア"}, {"id": "materials_4", "name": "環境・資源化学", "depth": 3, "parentId": "materials", "branchId": "engineering", "branchName": "工学・技術", "related": [], "L": "汚染物質を除去し、廃棄物や資源を再利用する化学技術。", "S": "工場の周辺に住む人が、排水や排ガスによる汚染を心配せず暮らせるよう環境負荷を減らす困りごとを解決する。", "C": "環境分析会社・水処理エンジニア・リサイクル技術者・自治体の環境職・素材メーカー環境部門"}, {"id": "info", "name": "情報", "depth": 1, "parentId": "philosophy", "branchId": "info", "branchName": "情報", "related": [], "L": "", "S": "", "C": ""}, {"id": "info_cs", "name": "情報科学・AI", "depth": 2, "parentId": "info", "branchId": "info", "branchName": "情報", "related": ["math", "ee", "info_system"], "L": "プログラミング、AI・機械学習、データ分析、ネットワーク、セキュリティ、ソフトウェア開発", "S": "DXの遅れ、IT人材不足、サイバー攻撃、ビッグデータ活用、AIによる業務効率化", "C": "システムエンジニア、AIエンジニア、データサイエンティスト、セキュリティ技術者"}, {"id": "info_cs_1", "name": "情報工学", "depth": 3, "parentId": "info_cs", "branchId": "info", "branchName": "情報", "related": [], "L": "プログラミング、アルゴリズム、コンピュータの構造、OSやネットワークの基礎を学べる。", "S": "お店の予約システムがすぐ止まる、アプリの動作が遅いといった「使う人がイライラする不便」を、安定して速く動く仕組みで解決する。", "C": "ソフトウェアエンジニア・システムエンジニア・アプリ開発者・組み込みエンジニア・ITコンサルタント"}, {"id": "info_cs_2", "name": "人工知能", "depth": 3, "parentId": "info_cs", "branchId": "info", "branchName": "情報", "related": [], "L": "機械学習、ディープラーニング、画像認識や自然言語処理、データの数学的な扱い方を学べる。", "S": "レントゲン写真から病気の見落としを減らしたい医師や、膨大な書類を毎日読む担当者の「人手では追いつかない判断」を、AIの予測で支える。", "C": "AIエンジニア・機械学習エンジニア・データサイエンティスト・研究者・画像/音声認識開発者"}, {"id": "info_cs_3", "name": "情報セキュリティ", "depth": 3, "parentId": "info_cs", "branchId": "info", "branchName": "情報", "related": [], "L": "暗号、不正アクセスの防ぎ方、攻撃の手口とその対策、安全なシステム設計を学べる。", "S": "クレジットカード情報や個人情報が盗まれて困る利用者や、サイバー攻撃で業務が止まる会社の「漏れる・壊される不安」を防ぐ。", "C": "セキュリティエンジニア・ホワイトハッカー・セキュリティコンサルタント・システム監査・インシデント対応担当"}, {"id": "info_cs_4", "name": "データサイエンス", "depth": 3, "parentId": "info_cs", "branchId": "info", "branchName": "情報", "related": [], "L": "統計、データの集計と可視化、分析プログラミング、結果の伝え方を学べる。", "S": "どの商品をどれだけ仕入れるか毎回迷う店長や、効果のわからない施策に悩む担当者の「勘に頼るしかない判断」を、データの根拠で支える。", "C": "データアナリスト・データサイエンティスト・マーケティングリサーチャー・経営企画・BIエンジニア"}, {"id": "info_system", "name": "情報システム・経営情報", "depth": 2, "parentId": "info", "branchId": "info", "branchName": "情報", "related": ["business", "info_cs"], "L": "情報技術と業務をつなぐシステム設計、データ活用、DX推進", "S": "中小企業のDXの遅れ、現場の業務を仕組みで解く必要", "C": "システムエンジニア、社内SE、ITコンサル"}, {"id": "info_system_1", "name": "情報システム", "depth": 3, "parentId": "info_system", "branchId": "info", "branchName": "情報", "related": [], "L": "システムの設計・開発・運用と、サーバーやネットワークなど動かす土台の知識。", "S": "病院や役所で予約や記録のシステムが古くて使いにくく、職員が手作業に追われている困りごとを、新しい仕組みで減らせる。", "C": "システムエンジニア・インフラエンジニア・社内SE・ITコンサルタント・プログラマー"}, {"id": "info_system_2", "name": "経営情報", "depth": 3, "parentId": "info_system", "branchId": "info", "branchName": "情報", "related": [], "L": "経営や会計の基礎と、業務の問題をITで改善する進め方。", "S": "中小企業の社長が、紙とエクセルがばらばらで売上の全体が見えず判断に迷う困りごとを、業務の整理とIT導入で見えるようにできる。", "C": "ITコンサルタント・業務改善担当・営業企画・社内DX推進・経営企画"}, {"id": "info_system_3", "name": "データサイエンス", "depth": 3, "parentId": "info_system", "branchId": "info", "branchName": "情報", "related": [], "L": "統計とプログラミングを使ってデータから役立つ傾向を読み解く方法。", "S": "農家が天気や過去の収穫の記録を活かしきれず、いつ何を植えるか勘に頼っている困りごとを、データ分析で予測しやすくできる。", "C": "データサイエンティスト・データアナリスト・AIエンジニア・マーケティングリサーチャー・品質管理"}, {"id": "info_system_4", "name": "情報セキュリティ", "depth": 3, "parentId": "info_system", "branchId": "info", "branchName": "情報", "related": [], "L": "暗号やネットワークの守り方と、攻撃を見つけて防ぐ技術。", "S": "学校や会社が個人情報の流出やウイルス被害を恐れて対策に困っている問題を、守る仕組みづくりで防げる。", "C": "セキュリティエンジニア・ホワイトハッカー・SOCアナリスト・システム監査・ネットワーク管理者"}, {"id": "media", "name": "メディア・コンテンツ", "depth": 2, "parentId": "info", "branchId": "info", "branchName": "情報", "related": ["design", "literature", "business"], "L": "メディア・映像・コンテンツ制作と発信、伝える技術", "S": "企業の広告・ブランディング不足、コンテンツ産業の人材育成、情報の伝わりにくさ", "C": "マスコミ・広告、映像クリエイター、Web・編集"}, {"id": "media_1", "name": "メディアデザイン", "depth": 3, "parentId": "media", "branchId": "info", "branchName": "情報", "related": [], "L": "色・文字・写真・レイアウトを使って、情報を分かりやすく美しく見せるデザインの技術。", "S": "お店のチラシやアプリ画面が見づらくて「どこを押せばいいか分からない」高齢者や初めての利用者の困りごとを、見やすい設計で解決する。", "C": "グラフィックデザイナー・Webデザイナー・UI/UXデザイナー・広告制作・編集者"}, {"id": "media_2", "name": "映像・放送", "depth": 3, "parentId": "media", "branchId": "info", "branchName": "情報", "related": [], "L": "カメラ撮影・編集・音響・演出など、動く映像で人の心を動かす作り方。", "S": "言葉だけでは伝わりにくい災害時の避難方法や商品の使い方を、映像にして外国人や子どもにも一目で分かるようにする。", "C": "映像クリエイター・テレビ局スタッフ・動画編集者・カメラマン・YouTube制作"}, {"id": "media_3", "name": "ゲーム・インタラクティブ", "depth": 3, "parentId": "media", "branchId": "info", "branchName": "情報", "related": [], "L": "ゲームのルール設計・プログラミング・キャラクターの動きなど、人が触って楽しむ仕組みづくり。", "S": "勉強や運動が続かない子どもの「つまらなくてやめてしまう」問題を、遊びの仕掛けで楽しく続けられるようにする。", "C": "ゲームプランナー・ゲームプログラマー・アプリ開発・XR制作・サウンドクリエイター"}, {"id": "media_4", "name": "ジャーナリズム・編集", "depth": 3, "parentId": "media", "branchId": "info", "branchName": "情報", "related": [], "L": "取材・文章の書き方・事実確認など、情報を正しく集めて伝える力。", "S": "ネットにうわさやデマがあふれて「何が本当か分からない」読者の不安を、裏取りした正確な情報を届けて解消する。", "C": "新聞記者・雑誌編集者・Webライター・広報担当・テレビ報道スタッフ"}, {"id": "health", "name": "医療・健康", "depth": 1, "parentId": "philosophy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "", "S": "", "C": ""}, {"id": "medicine", "name": "医学", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["nursing", "biology", "pharmacy"], "L": "人体の構造と機能、病気の診断・治療、臨床実習、医学研究の基礎", "S": "地域医療の医師不足、高齢化に伴う医療需要増、新興感染症、がん・生活習慣病", "C": "医師(臨床医・研究医)、医系技官、医学研究者"}, {"id": "medicine_1", "name": "医", "depth": 3, "parentId": "medicine", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "人体のしくみ、病気の原因と診断、薬や手術による治療法を学ぶ。", "S": "原因のわからない不調に苦しむ患者に、検査で病名を突き止めて治療を届ける困りごとを解決する。", "C": "医師(内科・外科など)・研究医・産業医・公衆衛生の専門家"}, {"id": "medicine_2", "name": "看護", "depth": 3, "parentId": "medicine", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "患者のケア、注射や採血などの処置、急変時の対応や心理的な支え方を学ぶ。", "S": "入院中の高齢者が一人で食事やトイレもつらいとき、24時間そばで支えて回復を助ける困りごとを解決する。", "C": "看護師・保健師・助産師・養護教諭(保健室の先生)"}, {"id": "medicine_3", "name": "リハビリ", "depth": 3, "parentId": "medicine", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "運動や言葉の訓練法、体のしくみ、回復を助ける器具や生活動作の工夫を学ぶ。", "S": "脳卒中で手足が動かなくなった人が、また自分で歩いて家に帰りたいという困りごとを解決する。", "C": "理学療法士・作業療法士・言語聴覚士・スポーツトレーナー"}, {"id": "medicine_4", "name": "薬", "depth": 3, "parentId": "medicine", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "薬の成分と効き方、飲み合わせの危険、新しい薬を作る研究や調剤の技術を学ぶ。", "S": "複数の病院から薬をもらう高齢者が、危険な飲み合わせで体調を崩さないよう守る困りごとを解決する。", "C": "薬剤師・製薬会社の研究開発者・治験コーディネーター・登録販売者"}, {"id": "nursing", "name": "看護学", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["medicine", "social_welfare", "nutrition"], "L": "看護理論と技術、疾病の理解、患者・家族へのケア、地域・在宅看護、保健指導", "S": "看護師不足、在宅医療・介護の需要増、医療と生活をつなぐケアの不足", "C": "看護師、保健師、助産師、養護教諭"}, {"id": "nursing_1", "name": "看護", "depth": 3, "parentId": "nursing", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "病気やけがの人を回復まで支える看護の技術と、心と体の両面のケアを学ぶ。", "S": "入院した人や高齢で動けない人が、痛みや不安をかかえたまま放置されず、安心して療養できる困りごとを解決する。", "C": "看護師・保健師・助産師・養護教諭・訪問看護師"}, {"id": "nursing_2", "name": "保健", "depth": 3, "parentId": "nursing", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "地域や集団の健康を守り、病気を予防する公衆衛生の考え方を学ぶ。", "S": "検診を受けない人や生活習慣病が増える地域で、住民が早く異変に気づき重症化を防げない困りごとを解決する。", "C": "保健師・養護教諭・公衆衛生スタッフ・行政の健康担当・産業保健師"}, {"id": "nursing_3", "name": "助産", "depth": 3, "parentId": "nursing", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "妊娠・出産・産後の母子を支え、安全なお産を助ける技術を学ぶ。", "S": "出産に不安をかかえる妊婦や、産後に孤立して育児に悩む母親が、そばで支えてもらえない困りごとを解決する。", "C": "助産師・看護師・母子保健スタッフ・産後ケア施設職員・性教育の講師"}, {"id": "nursing_4", "name": "リハビリ看護", "depth": 3, "parentId": "nursing", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "病気やけがのあと、生活機能を取り戻していく人を長く支える看護を学ぶ。", "S": "脳卒中や事故のあと体が思うように動かず、自宅での暮らしに戻れず孤立する人の困りごとを解決する。", "C": "看護師・回復期病棟スタッフ・訪問看護師・介護施設の看護職・地域包括ケアの担当"}, {"id": "rehab_pt", "name": "理学・作業療法", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["judo_therapy", "nursing", "sports"], "L": "身体機能の回復訓練、日常生活動作の支援、言語・嚥下リハビリ", "S": "高齢者の介護予防・リハビリ需要増、医療技術職の人材不足、障害者の社会参加支援", "C": "理学療法士、作業療法士、言語聴覚士"}, {"id": "rehab_pt_1", "name": "理学療法", "depth": 3, "parentId": "rehab_pt", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "運動や物理的な刺激を使って、体の動きを取り戻すリハビリの理論と技術を学ぶ。", "S": "脳卒中で半身が動かなくなった高齢者や、骨折後の患者が、自分の足でまた歩けるようになる困りごとを助ける。", "C": "理学療法士・病院やクリニックのリハビリ職・介護施設の機能訓練指導員・スポーツチームのトレーナー・訪問リハビリ"}, {"id": "rehab_pt_2", "name": "作業療法", "depth": 3, "parentId": "rehab_pt", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "日常の動作や手作業、心のケアを通して、その人らしい生活を取り戻す支援を学ぶ。", "S": "事故で手が不自由になった人や、こころの病気で外出できなくなった人が、また自分で生活し社会に戻れるよう支える。", "C": "作業療法士・精神科や整形外科のリハビリ職・発達支援施設の職員・福祉用具の相談員・就労支援スタッフ"}, {"id": "rehab_pt_3", "name": "言語聴覚", "depth": 3, "parentId": "rehab_pt", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "言葉の発達やことばの障害、聞こえ、飲み込みの仕組みと、その回復を助める方法を学ぶ。", "S": "脳の病気で言葉が出にくくなった人や、うまく話せない子ども、食べ物をのどに詰まらせやすい高齢者の困りごとを助ける。", "C": "言語聴覚士・病院のリハビリ職・小児発達支援センターの職員・補聴器や難聴の相談員・特別支援教育の支援員"}, {"id": "judo_therapy", "name": "柔道整復・鍼灸", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["rehab_pt", "sports", "nursing"], "L": "外傷の施術、骨・関節・筋のケア、東洋医学の施術(はり・きゅう)を国家資格レベルで", "S": "高齢者の身体ケア需要増、スポーツ外傷への対応、医療と運動をつなぐ役割", "C": "柔道整復師、はり師・きゅう師、スポーツトレーナー、接骨院"}, {"id": "judo_therapy_1", "name": "柔道整復", "depth": 3, "parentId": "judo_therapy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "骨や関節・筋肉のケガを、手当て・包帯・固定で回復させる技術を学ぶ。", "S": "部活でケガをした高校生や、転んで骨を痛めたお年寄りが、すぐ近くで体を診てもらえる場所がない困りごとを解決する。", "C": "柔道整復師・接骨院/整骨院スタッフ・スポーツトレーナー・整形外科の助手・独立開業"}, {"id": "judo_therapy_2", "name": "鍼灸", "depth": 3, "parentId": "judo_therapy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "鍼やお灸でツボを刺激し、痛みや不調をやわらげる東洋医学の技術を学ぶ。", "S": "病院の薬では取りきれない慢性的な肩こりや腰痛、冷えに悩む人が、体への負担が少ない方法で楽になれるようにする。", "C": "はり師・きゅう師・鍼灸院スタッフ・美容鍼の施術者・スポーツ現場のケアスタッフ・独立開業"}, {"id": "judo_therapy_3", "name": "理学療法", "depth": 3, "parentId": "judo_therapy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "運動やリハビリで、弱った体の動きを取り戻す訓練の方法を学ぶ。", "S": "脳卒中や骨折のあとうまく歩けなくなった人が、もう一度自分の足で生活できるように支える。", "C": "理学療法士・病院/リハビリ施設のスタッフ・介護施設の機能訓練指導員・スポーツリハビリ担当"}, {"id": "judo_therapy_4", "name": "スポーツ健康", "depth": 3, "parentId": "judo_therapy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "運動・栄養・体の仕組みの知識で、ケガの予防や健康づくりを支える方法を学ぶ。", "S": "運動不足で体調を崩しやすい人や、ケガを繰り返す選手が、健康的に体を動かし続けられるようにする。", "C": "スポーツインストラクター・アスレティックトレーナー・健康運動指導士・部活動の外部指導員・フィットネス施設スタッフ"}, {"id": "pharmacy", "name": "薬学", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["chemistry", "medicine"], "L": "医薬品の作用メカニズム、調剤・服薬指導、創薬研究、薬事法規", "S": "薬の飲み残し・多剤併用問題、新薬開発の停滞、セルフメディケーション推進", "C": "薬剤師(病院・薬局)、製薬企業の研究開発・MR、行政(薬事)"}, {"id": "pharmacy_1", "name": "薬学（6年制）", "depth": 3, "parentId": "pharmacy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "薬の効き方・副作用・調剤と、患者さんへの服薬指導を学ぶ。", "S": "飲んでいる薬が多くて飲み間違える高齢者や、薬の重複に気づかない患者さんの事故を防ぐ。", "C": "薬剤師・病院薬剤師・ドラッグストア薬剤師・製薬会社のMR・行政の薬務担当"}, {"id": "pharmacy_2", "name": "創薬科学（4年制）", "depth": 3, "parentId": "pharmacy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "薬になりそうな物質の設計・合成と、体の中での効き方の研究を学ぶ。", "S": "治る薬がまだない病気（難病やがんなど）で苦しむ患者さんに、新しい治療の選択肢を届ける。", "C": "製薬会社の研究職・大学や研究機関の研究者・バイオ企業の開発職・大学院進学"}, {"id": "pharmacy_3", "name": "衛生・薬品分析", "depth": 3, "parentId": "pharmacy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "食品・水・薬品に含まれる成分や毒物を分析し、安全基準を確かめる方法を学ぶ。", "S": "食品の異物混入や水の汚染を見逃して、消費者が健康被害を受けることを防ぐ。", "C": "食品メーカーの品質管理・検査機関の分析職・公務員（保健所・食品衛生監視員）・化粧品会社の安全担当"}, {"id": "pharmacy_4", "name": "漢方・生薬", "depth": 3, "parentId": "pharmacy", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "生薬や漢方薬の成分・効能と、東洋医学にもとづく使い方を学ぶ。", "S": "西洋薬が体に合わない人や、原因のはっきりしない不調に悩む患者さんに別の選択肢を示す。", "C": "漢方薬局の薬剤師・製薬会社の漢方部門・健康食品メーカーの開発職・研究者"}, {"id": "nutrition", "name": "栄養・食物", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["nursing", "sports", "agriculture"], "L": "栄養学、食品衛生、献立・メニュー開発、食を通した健康づくり", "S": "生活習慣病の増加、食育、高齢者・病者・アスリートの体づくり", "C": "管理栄養士・栄養士、食品メーカー、フードコーディネーター"}, {"id": "nutrition_1", "name": "管理栄養", "depth": 3, "parentId": "nutrition", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "病気や年齢に合わせた献立の作り方と、栄養が体に与える影響。", "S": "糖尿病や高血圧の患者さんが、薬だけでなく毎日の食事で症状を悪化させずに過ごせるよう支える。", "C": "管理栄養士・病院栄養士・学校栄養職員・保健所職員・食品メーカーの栄養開発"}, {"id": "nutrition_2", "name": "食品科学", "depth": 3, "parentId": "nutrition", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "食品の成分・保存・加工・安全検査のしくみを実験を通して学ぶ。", "S": "スーパーやコンビニの食品が、食中毒を起こさず安心して買えるよう品質を守る。", "C": "食品メーカー研究開発・品質管理担当・食品衛生監視員・商品開発・農産加工技術者"}, {"id": "nutrition_3", "name": "フードビジネス", "depth": 3, "parentId": "nutrition", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "飲食店や食品店の経営・メニュー開発・販売のしくみ。", "S": "地方の飲食店や小さな食品店が、赤字を出さず長く商売を続けられるよう手助けする。", "C": "飲食店経営・フードコーディネーター・食品商社営業・店舗開発・メニュー企画"}, {"id": "nutrition_4", "name": "調理・製菓", "depth": 3, "parentId": "nutrition", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "和洋中の調理技術や、お菓子・パンを作る実技。", "S": "結婚式やお祝いの席で、その日を特別にする料理やケーキを形にして提供する。", "C": "調理師・パティシエ・パン職人・料理人・ホテルや式場の厨房スタッフ"}, {"id": "dental_hygiene", "name": "歯科衛生", "depth": 2, "parentId": "health", "branchId": "health", "branchName": "医療・健康", "related": ["nursing", "medicine", "nutrition"], "L": "歯・口腔の構造、う蝕・歯周病の予防と治療補助、口腔ケア・歯科技工", "S": "高齢者の口腔機能低下(オーラルフレイル)、歯と全身疾患の関連、予防歯科の普及", "C": "歯科衛生士、歯科技工士、歯科医師、行政(歯科)"}, {"id": "dental_hygiene_1", "name": "歯科衛生", "depth": 3, "parentId": "dental_hygiene", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "歯石除去や予防処置、歯科医師の診療補助、患者への口腔ケア指導の技術を学べる。", "S": "虫歯や歯周病で歯を失う高齢者や、忙しくて歯医者に通えない人が、病気になる前に口の健康を保てるよう支える。", "C": "歯科衛生士・歯科医院スタッフ・病院口腔ケア担当・介護施設の口腔ケア職・行政の歯科保健職"}, {"id": "dental_hygiene_2", "name": "歯科技工", "depth": 3, "parentId": "dental_hygiene", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "歯の型取りから入れ歯や被せ物を作る材料・加工・色合わせの技術を学べる。", "S": "歯を失った人や歯が欠けた人が、自分の歯に近い見た目と噛み心地で、また食事や会話を楽しめるようにする。", "C": "歯科技工士・歯科技工所スタッフ・義歯メーカー技術職・歯科材料メーカー・CAD/CAM技工オペレーター"}, {"id": "dental_hygiene_3", "name": "口腔保健", "depth": 3, "parentId": "dental_hygiene", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "口の健康に関する統計や疫学、保健指導の計画づくり、健康教育の進め方を学べる。", "S": "子どもの虫歯が多い地域や、検診が行き届かない職場の人たちが、地域ぐるみの取り組みで歯を守れるようにする。", "C": "行政の歯科保健担当・保健所職員・学校歯科保健スタッフ・健康教育の企画職・歯科系研究職"}, {"id": "dental_hygiene_4", "name": "口腔保健（嚥下・摂食支援）", "depth": 3, "parentId": "dental_hygiene", "branchId": "health", "branchName": "医療・健康", "related": [], "L": "飲み込みや噛む力の評価、誤えん予防、食事のリハビリ支援の方法を学べる。", "S": "うまく飲み込めず食事でむせたり肺炎になりやすい高齢者や病気のある人が、安全に口から食べ続けられるようにする。", "C": "歯科衛生士（摂食嚥下分野）・病院の口腔ケア職・介護施設の機能訓練担当・在宅訪問口腔ケア職・摂食支援チームスタッフ"}, {"id": "education", "name": "教育", "depth": 1, "parentId": "philosophy", "branchId": "education", "branchName": "教育", "related": [], "L": "", "S": "", "C": ""}, {"id": "education_general", "name": "教育学", "depth": 2, "parentId": "education", "branchId": "education", "branchName": "教育", "related": ["cog_psych", "clinical_psych", "childcare"], "L": "教育学・心理学の理論、教科指導法、子どもの発達理解、学級経営、特別支援", "S": "学力格差、いじめ・不登校、教員不足、発達障害児への支援不足、教育のICT化の遅れ", "C": "小・中・高校教員、教育行政、塾・教育産業"}, {"id": "education_general_1", "name": "教育学", "depth": 3, "parentId": "education_general", "branchId": "education", "branchName": "教育", "related": [], "L": "授業の設計法や学習の理論、学校制度の成り立ちを学ぶ。", "S": "勉強についていけない子に合った教え方が分からず困っている先生の悩みを、根拠ある指導法で支える。", "C": "小・中・高の教員・教育委員会職員・塾や予備校の講師・教材会社の編集者・大学院での研究者"}, {"id": "education_general_2", "name": "教育心理", "depth": 3, "parentId": "education_general", "branchId": "education", "branchName": "教育", "related": [], "L": "やる気や記憶、発達の仕組みと、それを測る心理テストの方法を学ぶ。", "S": "不登校やいじめで学校に来づらくなった子どもに、原因を見立てて関わるスクールカウンセラーの支えになる。", "C": "スクールカウンセラー・公認心理師や臨床心理士・児童相談所職員・教員・人材育成の担当者"}, {"id": "education_general_3", "name": "特別支援教育", "depth": 3, "parentId": "education_general", "branchId": "education", "branchName": "教育", "related": [], "L": "障害の特性に応じた指導法や、福祉・医療と連携した支援の進め方を学ぶ。", "S": "通常の授業では困りごとが大きい子どもと、その家族が安心して通える学びの場づくりを担う。", "C": "特別支援学校の教員・通常学校の支援担当教員・放課後等デイサービス職員・福祉施設の支援員"}, {"id": "education_general_4", "name": "幼児教育", "depth": 3, "parentId": "education_general", "branchId": "education", "branchName": "教育", "related": [], "L": "乳幼児の発達段階と、遊びを通した保育の計画づくりを学ぶ。", "S": "共働きで子どもを預けたい家庭に、安全で育ちを支える保育の場を提供する人材を育てる。", "C": "幼稚園教諭・保育士・認定こども園の職員・子育て支援センターのスタッフ・児童福祉施設の職員"}, {"id": "education_lang", "name": "国語・英語ほか教科", "depth": 2, "parentId": "education", "branchId": "education", "branchName": "教育", "related": ["literature", "education_general"], "L": "国語・英語などの教科指導法、言葉を通して伝える力を育てる", "S": "読解力・表現力の育成、外国語コミュニケーション、学力格差", "C": "教員、塾講師、教育産業、出版"}, {"id": "education_lang_1", "name": "日本文学", "depth": 3, "parentId": "education_lang", "branchId": "education", "branchName": "教育", "related": [], "L": "古典から現代までの日本語作品の読み方と、言葉で気持ちを正確に伝える書き方を学べる。", "S": "「読書感想文や報告書が書けない」「自分の考えをうまく文章にできない」という生徒や働く人の困りごとを、読む・書く力で支える。", "C": "国語教員・編集者・ライター/記者・図書館司書・出版社員"}, {"id": "education_lang_2", "name": "英語・英文", "depth": 3, "parentId": "education_lang", "branchId": "education", "branchName": "教育", "related": [], "L": "英語の読み書き・会話の力と、英語圏の文化や考え方の違いを学べる。", "S": "「外国人観光客や海外取引先と話が通じない」「英語の資料が読めず仕事が進まない」という現場の困りごとを橋渡しで解決する。", "C": "英語教員・通訳/翻訳者・客室乗務員・商社/貿易事務・観光業スタッフ"}, {"id": "education_lang_3", "name": "言語・コミュニケーション", "depth": 3, "parentId": "education_lang", "branchId": "education", "branchName": "教育", "related": [], "L": "言葉の意味の仕組みと、相手や場面に合わせて伝え方を選ぶ考え方を学べる。", "S": "「説明しても相手に伝わらない」「言い方のせいでもめてしまう」という職場や接客の困りごとを、伝え方の設計で減らす。", "C": "日本語教師・広報/PR担当・カウンセラー補助・言語聴覚士・ことばに関わる研究者"}, {"id": "education_lang_4", "name": "教育・教員養成", "depth": 3, "parentId": "education_lang", "branchId": "education", "branchName": "教育", "related": [], "L": "教科の教え方と、子どもの発達に合わせた授業や学級づくりの方法を学べる。", "S": "「勉強につまずく子をどう支えるか」「分かる授業をどうつくるか」という学校現場の困りごとに、指導の技術で応える。", "C": "小中高の教員・塾講師・教育委員会職員・特別支援教育スタッフ・教材会社社員"}, {"id": "childcare", "name": "保育・幼児教育", "depth": 2, "parentId": "education", "branchId": "education", "branchName": "教育", "related": ["education_general", "social_welfare", "cog_psych"], "L": "子どもの発達と保育実技、幼児教育、障害児支援を実習中心に", "S": "待機児童・保育士不足、子育て支援不足、子どもの育ちの格差", "C": "保育士、幼稚園教諭、児童指導員"}, {"id": "childcare_1", "name": "保育", "depth": 3, "parentId": "childcare", "branchId": "education", "branchName": "教育", "related": [], "L": "乳幼児の発達段階に合わせた遊び・生活援助・安全の守り方を学べる。", "S": "共働きで日中子どもを見られない家庭の、安心して預けられる場所が足りないという困りごとを解決する。", "C": "保育士・保育園長・児童発達支援員・ベビーシッター・子育て支援センター職員"}, {"id": "childcare_2", "name": "幼児教育", "depth": 3, "parentId": "childcare", "branchId": "education", "branchName": "教育", "related": [], "L": "幼児期にふさわしい教育内容と、遊びから学びにつなげる指導法を学べる。", "S": "小学校入学後につまずく子を減らしたい保護者や先生の、幼児期にどう力を伸ばせばよいか分からないという困りごとを解決する。", "C": "幼稚園教諭・認定こども園教諭・幼児教室講師・教育玩具の企画開発・幼児向け教材編集"}, {"id": "childcare_3", "name": "子ども家庭福祉", "depth": 3, "parentId": "childcare", "branchId": "education", "branchName": "教育", "related": [], "L": "児童福祉の制度・相談支援・家庭への伴走の方法を学べる。", "S": "頼れる人がなく孤立した親子の、どこに相談すればよいか分からず助けを求められないという困りごとを解決する。", "C": "児童福祉司・児童指導員・スクールソーシャルワーカー・児童養護施設職員・自治体の子ども家庭課職員"}, {"id": "childcare_4", "name": "発達支援", "depth": 3, "parentId": "childcare", "branchId": "education", "branchName": "教育", "related": [], "L": "発達の特性の理解と、遊びや訓練を通した個別支援の方法を学べる。", "S": "周りの子と同じようにできず不安な保護者の、わが子に合った育て方が分からないという困りごとを解決する。", "C": "児童発達支援管理責任者・言語聴覚士・放課後等デイサービス職員・特別支援学校教諭・療育支援員"}, {"id": "special_edu", "name": "特別支援", "depth": 2, "parentId": "education", "branchId": "education", "branchName": "教育", "related": ["social_welfare", "clinical_psych"], "L": "一人ひとりの違いに合わせた学びの支援、特別支援教育", "S": "発達障害児への支援不足、インクルーシブ教育の遅れ", "C": "特別支援学校教員、福祉・発達支援"}, {"id": "special_edu_1", "name": "特別支援教育", "depth": 3, "parentId": "special_edu", "branchId": "education", "branchName": "教育", "related": [], "L": "障害種別ごとの特性の理解と、個別の指導計画や教材づくりの方法。", "S": "通常の進め方では授業についていけず取り残されてしまう子どもが、自分に合った方法で学べるようになる。", "C": "特別支援学校教員・特別支援学級担任・通級指導担当・教育委員会職員"}, {"id": "special_edu_2", "name": "言語聴覚", "depth": 3, "parentId": "special_edu", "branchId": "education", "branchName": "教育", "related": [], "L": "言語・聴覚・嚥下の仕組みと、検査やリハビリ訓練の技術。", "S": "ことばや聞こえの障害で会話や食事に困っている子どもや高齢者が、コミュニケーションや食べる力を取り戻せる。", "C": "言語聴覚士・病院リハビリ職・児童発達支援施設職員・補聴器メーカー社員"}, {"id": "special_edu_3", "name": "作業療法", "depth": 3, "parentId": "special_edu", "branchId": "education", "branchName": "教育", "related": [], "L": "体や手の動きの仕組みと、生活動作を支える訓練・道具の工夫。", "S": "けがや障害で着替えや食事などの日常動作ができず困っている人が、自分の力で生活できるようになる。", "C": "作業療法士・リハビリ病院職員・発達支援施設職員・福祉用具相談員"}, {"id": "special_edu_4", "name": "社会福祉", "depth": 3, "parentId": "special_edu", "branchId": "education", "branchName": "教育", "related": [], "L": "福祉の制度や法律と、相談援助・関係機関との連携の方法。", "S": "どんな支援を受けられるか分からず孤立している障害児の家族が、必要なサービスにつながって生活を立て直せる。", "C": "社会福祉士・スクールソーシャルワーカー・相談支援専門員・福祉施設職員・行政の福祉担当"}, {"id": "life", "name": "生活・人間科学", "depth": 1, "parentId": "philosophy", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "", "S": "", "C": ""}, {"id": "home_econ", "name": "家政・生活科学", "depth": 2, "parentId": "life", "branchId": "life", "branchName": "生活・人間科学", "related": ["nutrition", "childcare", "design"], "L": "栄養と健康、食品学、衣服の科学、住環境デザイン、子どもの発達と保育", "S": "生活習慣病の増加、食育の必要性、高齢者の住環境整備、子育て支援不足", "C": "管理栄養士、栄養教諭、食品メーカー、保育士、住宅関連"}, {"id": "home_econ_1", "name": "食物・栄養", "depth": 3, "parentId": "home_econ", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "栄養の働きと食品の安全、献立づくりや調理の科学を学べる。", "S": "病院に入院した人や生活習慣病の人が、体に合った食事をとれずに困っている問題を、栄養指導や献立設計で解決する。", "C": "管理栄養士・栄養士・食品メーカー開発・学校給食職員・調理師"}, {"id": "home_econ_2", "name": "被服・服飾", "depth": 3, "parentId": "home_econ", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "繊維の性質、衣服のデザイン・型紙・縫製の技術を学べる。", "S": "体が不自由な高齢者が、自分では着替えにくい服に困っている問題を、着脱しやすい衣服の設計で解決する。", "C": "アパレル企画・パタンナー・テキスタイルデザイナー・縫製技術者・販売員"}, {"id": "home_econ_3", "name": "住居・インテリア", "depth": 3, "parentId": "home_econ", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "住空間の設計、インテリアコーディネート、住みやすさの工夫を学べる。", "S": "車いすの人が段差や狭い通路で生活しづらい問題を、バリアフリーの間取りや家具配置で解決する。", "C": "インテリアコーディネーター・住宅メーカー設計補助・空間デザイナー・家具メーカー職員・建築関連職"}, {"id": "home_econ_4", "name": "児童・家族", "depth": 3, "parentId": "home_econ", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "子どもの発達、保育の方法、家族の暮らしを支える知識を学べる。", "S": "共働きで子どもを預ける場所がなく困る家庭の問題を、保育や子育て支援の専門知識で解決する。", "C": "保育士・幼稚園教諭・児童福祉施設職員・子育て支援員・家庭科教員"}, {"id": "culinary", "name": "調理・製菓", "depth": 2, "parentId": "life", "branchId": "life", "branchName": "生活・人間科学", "related": ["nutrition", "home_econ"], "L": "調理技術(和洋中)、製菓・製パン、食品衛生、メニュー開発を実習中心に", "S": "飲食業界の人材不足、食の安全への関心、健康志向メニューの開発需要", "C": "調理師、パティシエ、ブーランジェ、フードコーディネーター"}, {"id": "culinary_1", "name": "調理", "depth": 3, "parentId": "culinary", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "和食・洋食・中華の調理技術と食材の扱い、衛生管理を学ぶ。", "S": "外食したい人やお店に来るお客さんが、安全でおいしい一皿を食べられないという困りごとを解決する。", "C": "調理師・料理人(和洋中)・ホテルや旅館の厨房スタッフ・飲食店の独立開業・給食調理員"}, {"id": "culinary_2", "name": "製菓・製パン", "depth": 3, "parentId": "culinary", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "洋菓子・和菓子・パンのレシピと製造技術、飾りつけの技を学ぶ。", "S": "誕生日やお祝いの日に喜ばれるお菓子や、毎朝食べたいパンが身近で買えないという困りごとを解決する。", "C": "パティシエ・パン職人(ブーランジェ)・和菓子職人・洋菓子店やパン屋の開業・製菓メーカー社員"}, {"id": "culinary_3", "name": "栄養・栄養指導", "depth": 3, "parentId": "culinary", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "栄養素の働きと、目的に合わせた献立づくり・食事指導の方法を学ぶ。", "S": "病気の人や育ち盛りの子ども、お年寄りが、体に合った食事を用意してもらえないという困りごとを解決する。", "C": "栄養士・管理栄養士・病院や学校の給食管理・スポーツ栄養士・食品メーカーの商品開発"}, {"id": "culinary_4", "name": "フードサービス・外食経営", "depth": 3, "parentId": "culinary", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "メニュー企画・仕入れ・接客サービス・店舗運営とお金の管理を学ぶ。", "S": "おいしい料理があってもお店がうまく回らず続けられない、というお店の人の困りごとを解決する。", "C": "飲食店の店長・店舗開発やエリアマネージャー・カフェやレストランの開業・フードコーディネーター・外食チェーン社員"}, {"id": "fashion", "name": "服飾・被服", "depth": 2, "parentId": "life", "branchId": "life", "branchName": "生活・人間科学", "related": ["design", "home_econ"], "L": "服飾デザイン、パターン・縫製、スタイリング、ファッションビジネス", "S": "アパレル業界の人材育成、サステナブルファッションへの転換、衣服ロス", "C": "ファッションデザイナー、パタンナー、スタイリスト、アパレル販売"}, {"id": "fashion_1", "name": "服飾デザイン", "depth": 3, "parentId": "fashion", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "デザイン画の描き方、配色、素材選び、コレクション作品の制作。", "S": "自分に似合う服がわからない人や、体型に合う服が少ない人に、選びやすく着やすい服の形を提案できる。", "C": "ファッションデザイナー・アパレル企画・パタンナー・スタイリスト・テキスタイルデザイナー"}, {"id": "fashion_2", "name": "服飾造形", "depth": 3, "parentId": "fashion", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "型紙作成、裁断、縫製、立体裁断による服の仕立て方。", "S": "既製品が体に合わない高齢者や障がいのある人に、その人の体に合わせた服を仕立てて着る負担を減らせる。", "C": "パタンナー・縫製技術者・オーダーメイド職人・衣装製作・補正担当"}, {"id": "fashion_3", "name": "ファッションビジネス", "depth": 3, "parentId": "fashion", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "マーチャンダイジング、店舗運営、ブランド企画、販売とマーケティング。", "S": "小さなアパレル店が売れ残りで困る問題に、何をどれだけ仕入れて売るかの計画で在庫の無駄を減らせる。", "C": "バイヤー・販売員/店長・MD(商品企画)・アパレル広報・ブランドプロデューサー"}, {"id": "fashion_4", "name": "被服科学", "depth": 3, "parentId": "fashion", "branchId": "life", "branchName": "生活・人間科学", "related": [], "L": "繊維の構造、染色、機能性素材、洗濯や着心地の科学的分析。", "S": "汗で蒸れる作業着や乾きにくい衣類に困る現場の人に、通気性や速乾性を高めた素材を開発できる。", "C": "繊維メーカー研究員・素材開発・品質管理・衣料品検査員・テキスタイルプランナー"}, {"id": "art", "name": "芸術・表現", "depth": 1, "parentId": "philosophy", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "", "S": "", "C": ""}, {"id": "design", "name": "デザイン", "depth": 2, "parentId": "art", "branchId": "art", "branchName": "芸術・表現", "related": ["architecture", "media", "fashion"], "L": "デザインソフトの実技、UI/UX、グラフィック・3DCG・イラスト・動画、ポートフォリオ制作", "S": "企業のWeb・広告・ブランディング不足、コンテンツ産業の人材需要", "C": "Web・グラフィックデザイナー、CG・映像クリエイター、UI/UXデザイナー"}, {"id": "design_1", "name": "グラフィック・ビジュアルデザイン", "depth": 3, "parentId": "design", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "文字・色・写真・図を組み合わせて情報を分かりやすく整えるレイアウトや配色の技術を学べる。", "S": "店のチラシやお知らせが文字だらけで読まれない、というお店や役所の困りごとを、見て分かるデザインで解決する。", "C": "グラフィックデザイナー・広告制作者・編集デザイナー・パッケージデザイナー・ブランドデザイナー"}, {"id": "design_2", "name": "プロダクト・工業デザイン", "depth": 3, "parentId": "design", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "人が握りやすく壊れにくい立体物の形を、使う場面や材料・作り方まで考えて設計する技術を学べる。", "S": "高齢者がフタを開けにくい容器や、子どもが握りにくい道具など、特定の人が日常で感じる使いにくさを形で解決する。", "C": "プロダクトデザイナー・工業デザイナー・家電メーカー開発職・家具デザイナー・雑貨企画"}, {"id": "design_3", "name": "情報・UXデザイン", "depth": 3, "parentId": "design", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "アプリや画面を使う人の動きを観察し、迷わず使える操作の順番や画面の配置を設計する技術を学べる。", "S": "予約サイトが複雑で途中であきらめてしまう人の困りごとを、分かりやすい画面の流れで解決する。", "C": "UI/UXデザイナー・Webデザイナー・情報設計者・アプリ企画・サービスデザイナー"}, {"id": "design_4", "name": "空間・環境デザイン", "depth": 3, "parentId": "design", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "人が入る空間の広さ・明るさ・歩く道筋を考え、過ごしやすく目的に合った場づくりを設計する技術を学べる。", "S": "通路が分かりにくく目的の売り場にたどり着けないお店の客の困りごとを、空間の配置と案内で解決する。", "C": "空間デザイナー・店舗設計者・ディスプレイデザイナー・展示企画・イベント空間設計"}, {"id": "fine_art", "name": "美術・造形", "depth": 2, "parentId": "art", "branchId": "art", "branchName": "芸術・表現", "related": ["design"], "L": "美術の理論と実技、デザイン思考、作品制作を通じた表現力と創造力", "S": "地域の文化振興、企業のブランディング不足、コンテンツ産業の人材育成", "C": "デザイナー、イラストレーター、映像クリエイター、アーティスト"}, {"id": "fine_art_1", "name": "絵画・日本画／油画", "depth": 3, "parentId": "fine_art", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "描く技法と、自分が見た世界を平面に表す表現力。", "S": "美術館や個人が「壁に飾る一点物の作品が欲しい」というとき、技術を持つ描き手がいなければ応えられない困りごとを解決する。", "C": "画家・美術教師・イラストレーター・修復技術者・画材メーカー社員"}, {"id": "fine_art_2", "name": "彫刻・立体造形", "depth": 3, "parentId": "fine_art", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "素材を加工して空間の中に形を立ち上げる技術。", "S": "公園や駅前に置くモニュメントや像を「街の景色に合わせて作ってほしい」という自治体や施設の困りごとに応えられる。", "C": "彫刻家・舞台美術スタッフ・立体造形士（フィギュア原型等）・美術教師・店舗ディスプレイ製作"}, {"id": "fine_art_3", "name": "デザイン", "depth": 3, "parentId": "fine_art", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "色や文字、レイアウトで情報をわかりやすく伝える方法。", "S": "お店や会社が「商品の魅力がチラシやパッケージで伝わらず売れない」という困りごとを、見た目を整えて解決する。", "C": "グラフィックデザイナー・Webデザイナー・パッケージデザイナー・広告制作・UIデザイナー"}, {"id": "fine_art_4", "name": "メディア芸術・映像", "depth": 3, "parentId": "fine_art", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "映像や音、動きを組み合わせて作品を構成する技術。", "S": "企業やお店が「文章や写真だけでは商品やサービスの使い方が伝わらない」というとき、動画で分かりやすく見せて解決する。", "C": "映像クリエイター・アニメーター・写真家・CGデザイナー・動画編集者"}, {"id": "music", "name": "音楽", "depth": 2, "parentId": "art", "branchId": "art", "branchName": "芸術・表現", "related": ["media"], "L": "音楽の理論と実技、音響・照明、ボーカル・演奏、イベント制作", "S": "ライブ・イベント業界の技術者不足、エンタメコンテンツの国際競争力", "C": "音楽家、音響・照明スタッフ、アーティスト、イベント企画"}, {"id": "music_1", "name": "演奏", "depth": 3, "parentId": "music", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "楽器や歌の演奏技術と、本番で実力を出す表現の方法を学ぶ。", "S": "生演奏を聴く機会の少ない地方の人や高齢者施設の人に、その場でしか味わえない音楽体験を届けられる。", "C": "演奏家・オーケストラ団員・音楽教室講師・吹奏楽指導者"}, {"id": "music_2", "name": "作曲", "depth": 3, "parentId": "music", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "楽譜の書き方や和音の組み立て、映像に合わせて音楽を作る技術を学ぶ。", "S": "アニメやゲーム、地域のCMを作る人が、場面に合った音楽が見つからず困るとき、専用の曲を用意して解決できる。", "C": "作曲家・編曲家・ゲーム音楽クリエイター・サウンドデザイナー"}, {"id": "music_3", "name": "音楽療法", "depth": 3, "parentId": "music", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "音楽が心と体に与える働きと、それを介護や医療の現場で使う方法を学ぶ。", "S": "言葉でうまく気持ちを伝えられない認知症の高齢者や障害のある子どもが、音を通して感情を表し落ち着けるよう支えられる。", "C": "音楽療法士・福祉施設職員・特別支援教育の支援員・リハビリ補助"}, {"id": "music_4", "name": "音響", "depth": 3, "parentId": "music", "branchId": "art", "branchName": "芸術・表現", "related": [], "L": "音の録音やミキシング、会場で音を響かせる音響機材の使い方を学ぶ。", "S": "ライブや学校行事で音が割れたり聞こえなかったりして困る主催者に、観客全員に届くクリアな音を用意できる。", "C": "音響エンジニア・PAエンジニア・レコーディングスタッフ・舞台音響スタッフ"}, {"id": "nature_field", "name": "農・環境・生命", "depth": 1, "parentId": "philosophy", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "", "S": "", "C": ""}, {"id": "agriculture", "name": "農学・食品", "depth": 2, "parentId": "nature_field", "branchId": "nature_field", "branchName": "農・環境・生命", "related": ["biology", "nutrition", "environment"], "L": "作物生産、品種改良、食品の機能と安全、バイオ、森林・環境資源の管理", "S": "食料自給率の低さ、農業の担い手不足、食品ロス、森林荒廃、スマート農業化", "C": "食品メーカー、農業法人、公務員(農林水産)、研究機関"}, {"id": "agriculture_1", "name": "農学・作物", "depth": 3, "parentId": "agriculture", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "土壌・肥料・品種改良・栽培技術など、作物を育てて収穫量や品質を高める方法を学ぶ。", "S": "天候不順や担い手不足に悩む農家が、少ない人手でも安定して収穫できるよう、栽培方法や強い品種で支える。", "C": "農業技術者・農業協同組合(JA)職員・種苗会社社員・農業法人スタッフ・公務員(農業職)"}, {"id": "agriculture_2", "name": "食品科学", "depth": 3, "parentId": "agriculture", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "食品の成分・栄養・加工・保存・安全管理など、安心しておいしく食べられる仕組みを学ぶ。", "S": "食中毒や食品ロスを減らしたい食品メーカーや消費者のために、安全で長持ちする加工・保存の方法を作る。", "C": "食品メーカー研究開発・品質管理担当・商品開発者・食品衛生監視員・管理栄養士"}, {"id": "agriculture_3", "name": "獣医・畜産", "depth": 3, "parentId": "agriculture", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "動物の体のしくみ・病気・治療・飼育や繁殖の方法を学ぶ(獣医は6年制)。", "S": "ペットの病気で困る飼い主や、家畜の健康・伝染病を防ぎたい畜産農家を、診療と飼育の知識で支える。", "C": "獣医師・動物病院スタッフ・畜産技術者・家畜の飼料/製薬会社社員・公務員(家畜防疫)"}, {"id": "agriculture_4", "name": "環境・生態", "depth": 3, "parentId": "agriculture", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "森林・水・生き物のつながりや、自然を壊さず利用・保全する方法を学ぶ。", "S": "森林の荒廃や水質の悪化、生き物の減少に悩む地域や自治体のために、自然を守る計画や方法を提案する。", "C": "環境調査会社社員・林業/森林組合スタッフ・自然保護施設職員・公務員(環境/林務職)・環境コンサルタント"}, {"id": "environment", "name": "環境学", "depth": 2, "parentId": "nature_field", "branchId": "nature_field", "branchName": "農・環境・生命", "related": ["earth", "agriculture", "civil"], "L": "環境問題の科学的分析、環境政策・法、再生可能エネルギー、循環型社会", "S": "気候変動、ごみ・資源循環、生物多様性の喪失、企業の脱炭素経営", "C": "環境コンサルタント、公務員(環境職)、エネルギー企業、サステナビリティ部門"}, {"id": "environment_1", "name": "環境科学", "depth": 3, "parentId": "environment", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "生態系や大気・水・土壌のしくみと、汚染や気候変動を測定・分析する方法。", "S": "工場の近くに住む人が「この川の水は本当に安全なのか」と不安なとき、何がどれだけ含まれているかを調べて判断材料を出せる。", "C": "環境調査会社の技術者・自治体の環境職員・水道や下水の技術者・研究者・環境コンサルタント"}, {"id": "environment_2", "name": "農学", "depth": 3, "parentId": "environment", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "作物や家畜の育て方、品種改良、土づくりや農業のしくみ。", "S": "農家が「天候が荒れても安定して収穫したい」と悩むとき、丈夫な品種や育て方を工夫して収穫量を守れる。", "C": "種苗・農薬・肥料メーカー社員・JAや農業法人の職員・農業普及指導員・公務員（農業職）・研究者"}, {"id": "environment_3", "name": "食品科学", "depth": 3, "parentId": "environment", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "食品の成分や栄養、加工・保存の技術、安全性を守るしくみ。", "S": "メーカーが「もっと日持ちして添加物の少ない商品を作りたい」と考えるとき、保存方法や成分の工夫で実現できる。", "C": "食品メーカーの開発・品質管理・栄養士や管理栄養士・保健所などの公務員・研究者・商品企画"}, {"id": "environment_4", "name": "森林・林業", "depth": 3, "parentId": "environment", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "森の育て方、木材の使い方、山が土砂崩れや洪水を防ぐしくみ。", "S": "大雨のたびに「裏山が崩れないか」と不安な集落の人に、森を整えて災害を防ぐ手立てを示せる。", "C": "林業会社や製材メーカー社員・自治体の林業職員・国有林を管理する公務員・造園や緑化の技術者・研究者"}, {"id": "veterinary", "name": "獣医・動物", "depth": 2, "parentId": "nature_field", "branchId": "nature_field", "branchName": "農・環境・生命", "related": ["biology", "agriculture"], "L": "動物の解剖・生理・病理、飼養管理、伴侶動物医療、人獣共通感染症", "S": "ペット医療の高度化、家畜伝染病対策、獣医師の地域偏在、動物福祉", "C": "獣医師、動物看護師、畜産技術者、製薬・飼料メーカー"}, {"id": "veterinary_1", "name": "獣医", "depth": 3, "parentId": "veterinary", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "動物の病気の診断・治療・手術と、その土台になる体のしくみを学ぶ。", "S": "飼い主が「うちの犬が急に動かなくなった」と困ったとき、原因を見つけて治療できる獣医がいない地域の不足を埋める。", "C": "獣医師・動物病院勤務医・家畜の診療獣医・公務員獣医(食肉検査)・製薬会社の研究職"}, {"id": "veterinary_2", "name": "動物看護", "depth": 3, "parentId": "veterinary", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "検査の補助・入院動物のケア・飼い主への対応など、動物医療を支える技術を学ぶ。", "S": "動物病院で獣医が手術に集中できず、入院中のペットの細かな世話まで手が回らない人手不足を解消する。", "C": "愛玩動物看護師・動物病院スタッフ・トリマー・ペット関連企業・動物保護施設職員"}, {"id": "veterinary_3", "name": "畜産・動物科学", "depth": 3, "parentId": "veterinary", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "家畜の育て方・餌・繁殖や、安全な畜産物をつくるしくみを学ぶ。", "S": "畜産農家が「飼料代が高く、牛の体調管理も難しい」と悩む現場で、効率よく健康に育てる方法を提供する。", "C": "畜産農家・飼料メーカー・食品会社・農協職員・公務員(農政)"}, {"id": "veterinary_4", "name": "動物行動・野生動物", "depth": 3, "parentId": "veterinary", "branchId": "nature_field", "branchName": "農・環境・生命", "related": [], "L": "動物の行動・生態・野生動物の保護や自然環境との関わりを学ぶ。", "S": "クマやシカが人里に出て農作物を荒らす被害に、人と動物が共存できる対策で地域住民を助ける。", "C": "動物園・水族館飼育員・野生動物の調査研究職・自然保護団体職員・環境系公務員・大学研究者"}, {"id": "sports_field", "name": "体育・スポーツ", "depth": 1, "parentId": "philosophy", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "", "S": "", "C": ""}, {"id": "sports", "name": "スポーツ科学", "depth": 2, "parentId": "sports_field", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": ["judo_therapy", "rehab_pt", "nutrition"], "L": "運動生理学、トレーニング科学、スポーツ指導法、健康づくり、スポーツマネジメント", "S": "運動不足による健康問題、高齢者の介護予防、部活動の地域移行、スポーツ産業振興", "C": "保健体育教員、トレーナー、フィットネス・スポーツ業界、健康運動指導士"}, {"id": "sports_1", "name": "スポーツ健康", "depth": 3, "parentId": "sports", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "運動が健康に与える効果と、安全で続けられる運動プログラムの作り方を学ぶ。", "S": "運動不足で生活習慣病になりやすい中高年や、体を動かす機会の少ない子どもの健康を、無理のない運動で支える。", "C": "健康運動指導士・フィットネストレーナー・保健体育教員・自治体の健康づくり職員・スポーツクラブ運営"}, {"id": "sports_2", "name": "スポーツトレーニング", "depth": 3, "parentId": "sports", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "筋肉や体力の測定方法と、競技力を高めるトレーニングの組み立て方を学ぶ。", "S": "記録が伸び悩む選手や、練習しすぎてケガを繰り返すアスリートの体づくりを、科学的なデータで支える。", "C": "ストレングスコーチ・スポーツトレーナー・競技団体スタッフ・部活動指導員・スポーツメーカー研究職"}, {"id": "sports_3", "name": "アスレティックトレーナー", "depth": 3, "parentId": "sports", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "スポーツのケガの応急手当て・リハビリ・予防の方法を学ぶ。", "S": "試合中にケガをした選手や、痛みを抱えたまま競技を続ける人が、安全に体を治して復帰できるよう支える。", "C": "アスレティックトレーナー・理学療法士(進学後)・接骨院スタッフ・チーム帯同トレーナー・スポーツ施設スタッフ"}, {"id": "sports_4", "name": "スポーツマネジメント", "depth": 3, "parentId": "sports", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "スポーツの大会・チーム・施設を経営し、観客やスポンサーを集める方法を学ぶ。", "S": "観客やお金が集まらず運営に困るスポーツチームや、利用者の少ない地域の体育施設に、人と資金を呼び込む。", "C": "プロスポーツ球団職員・スポーツイベント企画・スポーツ施設運営・スポーツ用品メーカー営業・地域スポーツクラブ運営"}, {"id": "health_edu", "name": "健康・保健", "depth": 2, "parentId": "sports_field", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": ["nursing", "nutrition"], "L": "健康づくり、保健指導、地域や学校の健康を支える", "S": "生活習慣病、健康寿命の延伸、地域・学校の健康課題", "C": "養護教諭、保健師、健康運動指導士、行政"}, {"id": "health_edu_1", "name": "体育・スポーツ科学", "depth": 3, "parentId": "health_edu", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "運動と身体の関係を生理学やバイオメカニクスの視点で学べる。", "S": "フォームが分からず怪我を繰り返す部活生やスポーツ選手の、安全で効率的な体の使い方が分からない困りごとを解決する。", "C": "スポーツトレーナー・体育教員・スポーツメーカー研究職・スポーツチーム職員・大学院研究者"}, {"id": "health_edu_2", "name": "健康スポーツ指導", "depth": 3, "parentId": "health_edu", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "運動を続けてもらうための指導法やプログラムの作り方を学べる。", "S": "運動不足だが何から始めればいいか分からない地域の大人や高齢者の、無理なく続けられる運動が見つからない困りごとを解決する。", "C": "フィットネスインストラクター・健康運動指導士・スポーツクラブ職員・自治体の健康推進員・介護予防スタッフ"}, {"id": "health_edu_3", "name": "保健・養護", "depth": 3, "parentId": "health_edu", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "保健指導や応急処置、子どもの心身のケアの方法を学べる。", "S": "体調や悩みを誰に相談していいか分からない小中高生の、学校で安心して頼れる大人がいない困りごとを解決する。", "C": "養護教諭（保健室の先生）・保健師・学校保健スタッフ・自治体保健課職員・健康相談員"}, {"id": "health_edu_4", "name": "栄養・食健康", "depth": 3, "parentId": "health_edu", "branchId": "sports_field", "branchName": "体育・スポーツ", "related": [], "L": "栄養学にもとづいた食事づくりや献立の立て方を学べる。", "S": "持病や年齢で食事制限がある人や育ち盛りの子どもの、何をどれだけ食べればよいか分からない困りごとを解決する。", "C": "管理栄養士・栄養士・給食センター職員・食品メーカー開発・病院や福祉施設の栄養スタッフ"}, {"id": "practical", "name": "実学・専門技術[専門学校]", "depth": 1, "parentId": "philosophy", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "", "S": "", "C": ""}, {"id": "beauty", "name": "美容・理容", "depth": 2, "parentId": "practical", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": ["fashion", "design", "health_edu"], "L": "カット・カラー、メイク、ネイル、エステ、接客を実技中心に学び国家資格を目指す", "S": "美容師の人材確保、高齢者向け訪問美容、パーソナルケア需要の多様化", "C": "美容師、ヘアメイク、ネイリスト、エステティシャン"}, {"id": "beauty_1", "name": "美容", "depth": 3, "parentId": "beauty", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "カット・カラー・パーマ・メイクなど髪と顔を美しく整える技術。", "S": "就活の面接前で自分に似合う髪型がわからない人や、結婚式で特別な装いをしたい人の『なりたい姿』を形にする。", "C": "美容師・ヘアメイクアーティスト・ブライダルスタイリスト・美容室経営・化粧品メーカー販売"}, {"id": "beauty_2", "name": "理容", "depth": 3, "parentId": "beauty", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "カットと、カミソリによる顔そり・ひげ整えなど理容ならではの技術。", "S": "電気シェーバーでは肌が荒れる人や、面接前に清潔感のある身だしなみを整えたい人の肌トラブルや見た目の悩みを解決する。", "C": "理容師・バーバー経営・ヘアサロンスタッフ・シェービング専門店スタッフ・福祉理美容師"}, {"id": "beauty_3", "name": "エステティック", "depth": 3, "parentId": "beauty", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "フェイシャルケア・ボディトリートメント・肌や体を整えるエステ技術。", "S": "肌の乾燥や疲れで悩む人、リラックスする時間がほしい人の、肌トラブルや心身の疲れをやわらげる。", "C": "エステティシャン・スパセラピスト・化粧品カウンセラー・エステサロン経営・美容クリニックスタッフ"}, {"id": "beauty_4", "name": "ネイル", "depth": 3, "parentId": "beauty", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "爪のケアとジェル・ネイルアートで指先を美しく整える技術。", "S": "二枚爪や深爪で悩む人や、仕事で気分を上げたい人の、爪の悩みや手元の見た目を改善する。", "C": "ネイリスト・ネイルサロン経営・ネイル用品メーカースタッフ・ネイル講師・美容関連フリーランス"}, {"id": "bridal_hotel", "name": "ブライダル・ホテル・観光", "depth": 2, "parentId": "practical", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": ["business", "culinary", "media"], "L": "ホテル実務、旅行商品企画、接遇・語学、ウェディング、空港業務、地域資源の活用", "S": "観光・宿泊業界の人材不足、インバウンド対応、オーバーツーリズム、ブライダルの多様化", "C": "ホテルスタッフ、ツアープランナー、CA・グランドスタッフ、ウェディングプランナー"}, {"id": "bridal_hotel_1", "name": "ブライダル", "depth": 3, "parentId": "bridal_hotel", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "新郎新婦の希望を聞き取り、式の進行や演出、衣装・装花を一つの形にまとめる技術を学べる。", "S": "一生に一度の式で何から決めればいいか分からず不安な新郎新婦の、段取りや費用の悩みを整理して支える。", "C": "ウェディングプランナー・ドレスコーディネーター・ブライダルヘアメイク・結婚式場スタッフ・装花スタッフ"}, {"id": "bridal_hotel_2", "name": "ホテル", "depth": 3, "parentId": "bridal_hotel", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "フロント業務や客室・料飲サービス、宿泊施設の運営や接客の流れ全体を学べる。", "S": "旅行や出張で慣れない土地に泊まる客の、安心して快適に過ごしたいという要望に応える。", "C": "ホテルフロント・コンシェルジュ・宴会サービス・客室予約スタッフ・レストランサービス"}, {"id": "bridal_hotel_3", "name": "観光・ツーリズム", "depth": 3, "parentId": "bridal_hotel", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "旅行商品の企画や、地域の魅力を観光資源として活かし人を呼ぶ方法を学べる。", "S": "観光客が減って元気をなくした地方の町の、人を呼び戻して経済を立て直したいという課題に取り組む。", "C": "旅行会社の企画・添乗員・観光協会職員・自治体の観光担当・テーマパークスタッフ"}, {"id": "bridal_hotel_4", "name": "フード・製菓", "depth": 3, "parentId": "bridal_hotel", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "調理や製菓の実技と、食品衛生・食材の扱い方など食を仕事にする基礎を学べる。", "S": "記念日や日常に「おいしくて安全な一皿」を求める客の期待に、確かな技術で応える。", "C": "パティシエ・調理師・ブーランジェ（パン職人）・カフェスタッフ・ホテル料飲スタッフ"}, {"id": "auto_mech", "name": "自動車整備", "depth": 2, "parentId": "practical", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": ["mechanical", "ee"], "L": "エンジン・シャシの構造、整備実習、故障診断、EV・ハイブリッド技術", "S": "自動車整備士の深刻な不足、EV化など新技術への対応、車検・整備の安全確保", "C": "自動車整備士、ディーラーのサービスエンジニア、カスタム業界"}, {"id": "auto_mech_1", "name": "自動車整備", "depth": 3, "parentId": "auto_mech", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "実際の車両を使った点検・分解整備と、国家資格(自動車整備士)に必要な知識。", "S": "車検切れや整備不良の車で事故に遭わないよう、ドライバーや家族が安心して乗れる状態を保つ困りごとを解決する。", "C": "自動車整備士・ディーラー整備スタッフ・車検場検査員・整備工場経営・バス/トラック整備"}, {"id": "auto_mech_2", "name": "自動車工学", "depth": 3, "parentId": "auto_mech", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "車の動く原理を物理や設計図面の面から理解する工学の基礎。", "S": "燃費が悪い、ぶつかったときに壊れやすいといったメーカーや利用者の不満を、設計の改良で減らす。", "C": "自動車メーカー設計者・部品開発エンジニア・実験/評価担当・テストドライバー・研究職"}, {"id": "auto_mech_3", "name": "電気自動車", "depth": 3, "parentId": "auto_mech", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "電気自動車やハイブリッド車の電気系統・電池・制御の知識。", "S": "排気ガスで空気が汚れる、ガソリン代が高いという地域住民やドライバーの困りごとに、電気で走る車の整備・普及で応える。", "C": "EV整備士・バッテリー開発技術者・充電設備の設置/保守・自動車メーカー電動化部門・電力会社技術職"}, {"id": "auto_mech_4", "name": "車体・板金塗装", "depth": 3, "parentId": "auto_mech", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "へこみの修復(板金)と色合わせ・塗装の技術。", "S": "事故でボディが傷ついた車を直したいオーナーや、見た目をきれいに保ちたい人の困りごとを解決する。", "C": "板金塗装工・自動車鈑金工場スタッフ・カスタムショップ職人・損害保険のアジャスター・中古車整備"}, {"id": "care_welfare", "name": "介護福祉", "depth": 2, "parentId": "practical", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": ["social_welfare", "nursing", "childcare"], "L": "介護技術、相談援助、高齢者・障害者支援を実習中心に学ぶ", "S": "介護人材の深刻な不足、超高齢社会の在宅・施設ケア、障害者支援の担い手不足", "C": "介護福祉士、社会福祉士、福祉施設職員、児童指導員"}, {"id": "care_welfare_1", "name": "介護福祉", "depth": 3, "parentId": "care_welfare", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "安全な体の動かし方や声かけなど、生活を直接支える介助の技術を学ぶ。", "S": "歩くのが難しくなった高齢者が、施設や自宅で安心して食事やトイレを続けられるよう支える。", "C": "介護福祉士・施設介護職員・訪問介護員・生活相談員・サービス提供責任者"}, {"id": "care_welfare_2", "name": "社会福祉", "depth": 3, "parentId": "care_welfare", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "福祉制度のしくみと、困った人を必要な支援につなぐ相談援助の方法を学ぶ。", "S": "生活費が足りない家庭や行政の手続きがわからない人が、適切な公的支援にたどり着けるよう橋渡しする。", "C": "社会福祉士・生活相談員・ケースワーカー・地域包括支援センター職員・行政の福祉職"}, {"id": "care_welfare_3", "name": "精神保健福祉", "depth": 3, "parentId": "care_welfare", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "こころの病を持つ人への相談援助と、社会復帰を支える地域連携の方法を学ぶ。", "S": "うつや統合失調症で働けず家にこもりがちな人が、再び仕事や地域とつながれるよう支える。", "C": "精神保健福祉士・医療機関の相談員・就労支援員・地域活動支援センター職員"}, {"id": "care_welfare_4", "name": "介護経営・福祉マネジメント", "depth": 3, "parentId": "care_welfare", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "介護報酬のしくみや人材管理など、福祉施設を健全に運営する経営の知識を学ぶ。", "S": "人手不足で職員が次々辞めてしまう介護施設が、働きやすい体制を整えサービスを続けられるようにする。", "C": "施設長・福祉施設の事務長・ケアマネジャー・福祉用具プランナー・介護事業の管理者"}, {"id": "med_admin", "name": "医療事務・医療秘書", "depth": 2, "parentId": "practical", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": ["nursing", "business", "dental_hygiene"], "L": "医療事務、レセプト(診療報酬請求)、医療秘書、診療情報の管理・分析", "S": "病院運営の効率化、医療データ活用、医療機関の事務人材不足", "C": "医療事務員、診療情報管理士、医療秘書、調剤薬局事務"}, {"id": "med_admin_1", "name": "医療事務・診療情報", "depth": 3, "parentId": "med_admin", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "診療報酬の計算や、患者さんの受付・会計、カルテ管理の仕事を学べる。", "S": "医療費の計算が複雑でわかりにくい患者さんや、事務作業に追われる医師の負担を減らせる。", "C": "医療事務員・診療情報管理士・病院受付・調剤薬局事務・クラーク"}, {"id": "med_admin_2", "name": "医療秘書", "depth": 3, "parentId": "med_admin", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "医師のスケジュール管理や文書作成、来客対応などの秘書スキルを学べる。", "S": "診察や手術で忙しく、事務作業まで手が回らない医師の時間を生み出せる。", "C": "医療秘書・ドクターズクラーク・病棟クラーク・院長秘書・医局秘書"}, {"id": "med_admin_3", "name": "診療情報管理", "depth": 3, "parentId": "med_admin", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "病名のコード化やカルテの管理、医療統計の作り方を学べる。", "S": "過去の治療データが整理されず、研究や治療改善に活かせない病院の困りごとを解決できる。", "C": "診療情報管理士・がん登録実務者・医療情報技師・カルテ管理担当・病院統計担当"}, {"id": "med_admin_4", "name": "医療情報・医事コンピュータ", "depth": 3, "parentId": "med_admin", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "電子カルテやレセプト請求ソフトの操作と、医療システムの仕組みを学べる。", "S": "紙の管理で時間がかかったりミスが起きたりする病院の事務作業を、ITで速く正確にできる。", "C": "医療情報技師・医事コンピュータ担当・電子カルテ運用担当・医療IT営業・システム事務"}, {"id": "accounting", "name": "会計・ビジネス実務", "depth": 2, "parentId": "practical", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": ["business", "economics"], "L": "簿記・会計・財務、経理実務、税務、ビジネスマナーやPCスキル", "S": "中小企業の経理・事務人材不足、バックオフィスのデジタル化", "C": "経理・総務、公認会計士・税理士、営業・販売"}, {"id": "accounting_1", "name": "簿記・会計", "depth": 3, "parentId": "accounting", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "簿記の仕組みと決算書の作り方、税金の基礎を学べる。", "S": "小さなお店の店主が、いくら儲かったか分からず確定申告で困る、という悩みを正確な帳簿で解決する。", "C": "経理・会計事務所スタッフ・税理士・公認会計士・銀行員"}, {"id": "accounting_2", "name": "経営情報", "depth": 3, "parentId": "accounting", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "会計ソフトや表計算を使ったデータ整理・分析を学べる。", "S": "中小企業の社長が、売上データはあるのにどの商品が利益を生んでいるか分からない、という困りごとを分析で見える化する。", "C": "経理事務・情報システム担当・データ入力オペレーター・販売管理担当"}, {"id": "accounting_3", "name": "ビジネス実務", "depth": 3, "parentId": "accounting", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "ビジネスマナー・文書作成・接客などの事務実務を学べる。", "S": "新人を採用した会社が、敬語や書類の書き方を一から教える時間がなくて困る、という負担を即戦力人材で軽くする。", "C": "一般事務・営業事務・受付・秘書・販売スタッフ"}, {"id": "accounting_4", "name": "金融・ファイナンス", "depth": 3, "parentId": "accounting", "branchId": "practical", "branchName": "実学・専門技術[専門学校]", "related": [], "L": "銀行・株式・保険などお金が動く仕組みを学べる。", "S": "将来のお金が不安な家庭が、貯金や保険をどう選べばいいか分からない、という悩みに相談相手として答える。", "C": "銀行員・証券会社社員・保険会社社員・ファイナンシャルプランナー"}];
+
+const byId={}; SCI.forEach(n=>byId[n.id]=n);
+const childrenByParent={}; SCI.forEach(n=>{ if(n.parentId){(childrenByParent[n.parentId]=childrenByParent[n.parentId]||[]).push(n);} });
+const branches=SCI.filter(n=>n.depth===1);
+function esc(s){return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
+let center=branches[0], selSci=null;
+function neighborsOf(n){
+  const out=[], seen=new Set([n.id]);
+  function add(node,kind){ if(node&&!seen.has(node.id)){ seen.add(node.id); out.push({node,kind}); } }
+  if(n.parentId&&byId[n.parentId]&&byId[n.parentId].depth>=1) add(byId[n.parentId],'up');
+  (childrenByParent[n.id]||[]).forEach(c=>add(c,'down'));
+  (childrenByParent[n.parentId]||[]).forEach(c=>add(c,'sib'));
+  (n.related||[]).forEach(r=>add(byId[r],'rel'));
+  return out.slice(0,8);
+}
+const KIND={up:'上位',sib:'となり',down:'下位',rel:'関連'};
+function renderBranchBar(){
+  document.getElementById('branchBar').innerHTML=branches.map(b=>
+    '<span class="bchip'+(center.branchId===b.id?' on':'')+'" onclick="setCenter(\''+b.id+'\')">'+esc(b.name)+'</span>').join('');
+}
+function renderFocus(){
+  const f=document.getElementById('focus'), svg=document.getElementById('focusSvg');
+  [...f.querySelectorAll('.node')].forEach(e=>e.remove());
+  const W=f.clientWidth||360, cx=W/2, cy=W/2, R=Math.max(94, W*0.5-66);
+  svg.setAttribute('viewBox','0 0 '+W+' '+W); svg.innerHTML='';
+  const nb=neighborsOf(center);
+  let lines='';
+  nb.forEach((it,i)=>{ const a=-Math.PI/2+i*(2*Math.PI/nb.length); const x=cx+R*Math.cos(a), y=cy+R*Math.sin(a);
+    lines+='<line x1="'+cx+'" y1="'+cy+'" x2="'+x+'" y2="'+y+'" stroke="rgba(15,169,124,.28)" stroke-width="2"/>'; });
+  svg.innerHTML=lines;
+  const c=document.createElement('div'); c.className='node center'; c.style.left=cx+'px'; c.style.top=cy+'px'; c.textContent=center.name; f.appendChild(c);
+  nb.forEach((it,i)=>{ const a=-Math.PI/2+i*(2*Math.PI/nb.length); const x=cx+R*Math.cos(a), y=cy+R*Math.sin(a);
+    const d=document.createElement('div'); d.className='node '+it.kind; d.style.left=x+'px'; d.style.top=y+'px';
+    d.innerHTML='<span class="k">'+KIND[it.kind]+'</span>'+esc(it.node.name);
+    d.onclick=()=>setCenter(it.node.id); f.appendChild(d);
+  });
+}
+function renderInfo(){
+  const n=center, e=document.getElementById('centerInfo');
+  let h='<div class="nm">'+esc(n.name)+'</div><div class="br">'+esc(n.branchName)+'</div>';
+  if(n.L){ h+='<div class="ln"><b>学べる・身につくこと</b>　'+esc(n.L)+'</div>'+
+    (n.S?'<div class="ln"><b>解決できる社会課題</b>　'+esc(n.S)+'</div>':'')+
+    (n.C?'<div class="ln"><b>つける仕事・進む先</b>　'+esc(n.C)+'</div>':''); }
+  else { h+='<div class="none">この分野の中の具体を、まわりからタップして選んでね</div>'; }
+  e.innerHTML=h;
+}
+function setCenter(id){ center=byId[id]; renderBranchBar(); { const _s=document.getElementById('sciSelect'); if(_s) _s.value=center.L?id:''; } document.getElementById('crumb').innerHTML='今ここ：<b>'+esc(center.branchName)+'</b> ＞ '+esc(center.name); renderFocus(); renderInfo(); updateMapFoot(); }
+function renderJump(){ const q=document.getElementById('jump').value.trim(); const box=document.getElementById('jumpList');
+  if(!q){ box.innerHTML=''; return; }
+  const list=SCI.filter(n=>n.depth>=2 && n.name.includes(q)).slice(0,10);
+  box.innerHTML=list.length? list.map(n=>'<button class="jr" onclick="jumpTo(\''+n.id+'\')">'+esc(n.name)+'<span class="m">'+esc(n.branchName)+'</span></button>').join('')
+    : '<div class="hint">見つかりません。別の言葉で検索してみて</div>'; }
+function jumpTo(id){ document.getElementById('jump').value=''; document.getElementById('jumpList').innerHTML=''; setCenter(id); }
+function neighborNames(n){ const s=[]; (n.related||[]).forEach(r=>{ if(byId[r]) s.push(byId[r].name); });
+  (childrenByParent[n.parentId]||[]).forEach(c=>{ if(c.id!==n.id&&s.indexOf(c.name)<0) s.push(c.name); }); return s.slice(0,3); }
+function populateSciSelect(){ const sel=document.getElementById('sciSelect'); if(!sel)return;
+  const byBranch={}; SCI.filter(n=>n.depth>=2 && n.L).forEach(n=>{ (byBranch[n.branchName]=byBranch[n.branchName]||[]).push(n); });
+  let html='<option value="">分野・仕事を一覧から選ぶ ▾</option>';
+  Object.keys(byBranch).forEach(bn=>{ html+='<optgroup label="'+esc(bn)+'">'; byBranch[bn].forEach(n=>{ html+='<option value="'+n.id+'">'+esc(n.name)+'</option>'; }); html+='</optgroup>'; });
+  sel.innerHTML=html; sel.onchange=function(){ if(sel.value) setCenter(sel.value); };
+}
+function updateMapFoot(){ const b=document.getElementById('toResult'), c=document.getElementById('mapCount');
+  b.disabled=!center.L; c.textContent=center.L?('選択中：'+center.name):'分野が大きいときは、まわりから具体をタップ'; }
+window.addEventListener('resize',()=>{ if(document.getElementById('stageMap').classList.contains('on')) renderFocus(); });
+document.getElementById('jump').addEventListener('input',renderJump);
+populateSciSelect();
+setCenter(center.id);
+
+</script>
+<script>
+
+const PH = {
+  extraversion:{H:'人の輪の真ん中で場を温め、前に進める力',M:'一人の時間と人といる時間を、場面で使い分ける力',L:'少人数と静かに深くつながり、観察から芯をつかむ力'},
+  agreeableness:{H:'相手の立場に立ち、信頼を集めながら支える力',M:'主張と配慮のバランスをとって場を調える力',L:'なれ合わず、率直に筋を通す力'},
+  conscientiousness:{H:'約束を守り、緻密に積み上げてやり切る力',M:'必要なときに計画を立て、着実に進める力',L:'直感と柔軟さで、変化の速い場に乗っていく力'},
+  stability:{H:'緊張が続く場でも淡々と力を保つ落ち着き',M:'揺れても現実的に立て直すしなやかさ',L:'リスクの兆しに人より早く気づく繊細さ'},
+  openness:{H:'未知をおもしろがり、新しいやり方を持ち込む力',M:'新旧を行き来し、必要なときに新案を取り入れる力',L:'決まったやり方を丁寧に守り、標準で固める力'},
+};
+const SH = {
+  extraversion:{H:'場を前に進め',M:'場面で切り替え',L:'静かに深くつながり'},
+  agreeableness:{H:'信頼で支え',M:'主張と配慮を両立し',L:'筋を通し'},
+  conscientiousness:{H:'緻密にやり切り',M:'着実に進め',L:'柔軟に動き'},
+  stability:{H:'動じず',M:'立て直しながら',L:'繊細に気づき'},
+  openness:{H:'新しさを持ち込み',M:'新旧を行き来し',L:'丁寧に守り固め'},
+};
+function nzKey(i){ return 'nozomi:'+(selSci?selSci.id:'')+':'+i; }
+function renderNozomi(){
+  const sc=latestScores, sci=selSci;
+  const r=rankTop2(sc); const t1=r.top1.key, t2=r.top2.key;
+  const l1=toLMH(sc[t1]), l2=toLMH(sc[t2]);
+  let cc=getCatchcopy(sc).candidates[0].replace(/^候補\d+：/,'');
+  const fn=esc(sci.name), br=esc(sci.branchName);
+  const ph1=PH[t1][l1], ph2=PH[t2][l2], sh1=SH[t1][l1], sh2=SH[t2][l2];
+  const S=sci.S?esc(sci.S):'', C=sci.C?esc(sci.C):'';
+  const jibun =
+    fn+'の道に進むあなたは、きっと型どおりの'+fn+'にはならない。あなたには'+ph1+'があり、そこに'+ph2+'が重なる。'+
+    (S? 'その二つを持って'+br+'の現場に立つと、「'+S+'」に向き合うとき、人とは少し違う場所に目が留まるはずだ。'
+      : 'その二つを持って'+br+'の現場に立つと、人とは少し違う場所に目が留まるはずだ。')+
+    (C? C+'——どの道を選んでも、あなたはきっと「'+esc(cc)+'」として現れる。'
+      : 'どの道を選んでも、あなたはきっと「'+esc(cc)+'」として現れる。')+
+    '十年後、あなたの隣には、あなたのその角度に助けられた誰かがいる。';
+  const monosashi = fn+'を志す人は、たくさんいる。けれど、'+sh1+'、'+sh2+'——その角度から見た'+fn+'は、世界にひとつだ。<b>位置で競うのではなく、あなたの角度で立てばいい。</b>';
+  const nbs = neighborsOf(sci).filter(x=>x.node.L).slice(0,3);
+  const nbHtml = nbs.length? nbs.map(function(x){ const n=x.node;
+    const body = n.S?('「'+esc(n.S)+'」'):esc(n.L);
+    return '<div class="nz-nb"><b>'+esc(n.name)+'</b>（'+KIND[x.kind]+'）：同じあなたなら、'+body+'に、'+sh1+'が効く。</div>';
+  }).join('') : '<div class="nz-nb">この分野のとなりは、いまの地図では見つかりませんでした。</div>';
+  const nbWord = nbs.length? nbs.map(x=>esc(x.node.name)).join('・') : 'となりの分野';
+  function ta(i,ph,big){ return '<textarea'+(big?' class="big"':'')+' data-k="'+nzKey(i)+'"'+(ph?' placeholder="'+ph+'"':'')+'></textarea>'; }
+  document.getElementById('resultRoot').innerHTML =
+    '<div class="nz-head">'+
+      '<div class="nz-kicker">あなた仕様の道</div>'+
+      '<div class="nz-title">あなた仕様の<br>「'+fn+'」</div>'+
+      '<div class="nz-cc">'+esc(cc)+'</div>'+
+    '</div>'+
+    '<div class="nz-jibun">'+jibun+'</div>'+
+    '<div class="nz-monosashi">'+monosashi+'</div>'+
+    '<div class="nz-sec">となりと比べてみる（迷いは、輪郭をつくる）</div>'+
+    nbHtml+
+    '<div class="nz-sec">ここから、自分の言葉で</div>'+
+    '<div class="nz-q">① この「'+fn+'」で、あなたがいちばん助けたいのは「誰」？</div>'+ta(1,'その困りごとを抱えた人を、ひとり思い浮かべて')+
+    '<div class="nz-q">②「'+esc(cc)+'」のあなたが、'+fn+'の現場でいちばん活きるのは、どんな場面？</div>'+ta(2)+
+    '<div class="nz-q">③ となりの「'+nbWord+'」ではなく、'+fn+'を選ぶとしたら——その理由は？</div>'+ta(3)+
+    '<div class="nz-q big">④ だから、あなたの十年後の"望み"を、一文で。</div>'+ta(4,'うまく言えなくていい。いまの言葉で。',true)+
+    '<button class="nz-save" onclick="exportNozomi()">📥 書いた内容を保存・共有</button>'+
+    '<div class="nz-note">入力はこのスマホに自動保存されます（次に開いても残ります）</div>';
+  document.querySelectorAll('#resultRoot textarea').forEach(function(t){
+    const k=t.getAttribute('data-k');
+    try{ const v=localStorage.getItem(k); if(v) t.value=v; }catch(e){}
+    t.addEventListener('input', function(){ try{ localStorage.setItem(k,t.value); }catch(e){} });
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function exportNozomi(){
+  let cc=getCatchcopy(latestScores).candidates[0].replace(/^候補\d+：/,'');
+  let out='望（のぞみ）｜あなた仕様の「'+selSci.name+'」\nあなたらしさ：'+cc+'\n\n';
+  document.querySelectorAll('#resultRoot .nz-q').forEach(function(q){
+    const ta=q.nextElementSibling;
+    out+= q.textContent.trim()+'\n→ '+((ta&&ta.value.trim())?ta.value.trim():'（未記入）')+'\n\n';
+  });
+  if(navigator.share){ navigator.share({title:'望（のぞみ）', text:out}).catch(function(){}); return; }
+  try{ navigator.clipboard.writeText(out); }catch(e){}
+  try{ const blob=new Blob([out],{type:'text/plain;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='のぞみ.txt';
+    document.body.appendChild(a); a.click(); a.remove(); }catch(e){}
+  alert('保存しました（クリップボードにもコピー）');
+}
+function gotoStage(s){
+  document.getElementById('stageTest').classList.toggle('on',s==='test');
+  document.getElementById('stageMap').classList.toggle('on',s==='map');
+  document.getElementById('stageResult').classList.toggle('on',s==='result');
+  ['test','map','result'].forEach(function(x){ var e=document.getElementById('nav-'+x); if(e) e.classList.toggle('cur',x===s); });
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(s==='map') setTimeout(renderFocus,40);
+}
+document.getElementById('toMap').addEventListener('click', function(){
+  if(typeof latestScores==='undefined' || !latestScores){ alert('先に「① 因子（L/M/H）を表示」を押して、適性検査の結果を出してね'); return; }
+  gotoStage('map');
+});
+document.getElementById('toResult').addEventListener('click', function(){
+  if(!center || !center.L) return;
+  selSci=center; renderNozomi(); gotoStage('result');
+});
+document.getElementById('backToTest').addEventListener('click', function(){ gotoStage('test'); });
+document.getElementById('backToMap').addEventListener('click', function(){ gotoStage('map'); });
+gotoStage('test');
+
+</script>
+</body>
+</html>
